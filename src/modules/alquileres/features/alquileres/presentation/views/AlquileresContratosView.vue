@@ -84,14 +84,18 @@ const onPageSizeChange = (size: number) => {
   listParams.value = { ...listParams.value, limit: size, page: 1 }
 }
 
-function getDisplayStatus(item: RentalListItem): 'vigente' | 'proximo' | 'porVencer' | 'vencido' {
+function getDisplayStatus(
+  item: RentalListItem,
+): 'vigente' | 'proximo' | 'porVencer' | 'vencido' | 'cancelado' {
+  // Cancelado antes de su fin: se distingue de los que vencieron
+  if (item.status === 'CANCELLED') return 'cancelado'
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const start = parseCalendarDate(item.startDate)
   start.setHours(0, 0, 0, 0)
   const end = parseCalendarDate(item.endDate)
   end.setHours(0, 0, 0, 0)
-  if (item.status === 'EXPIRED' || item.status === 'CANCELLED' || end < today) return 'vencido'
+  if (item.status === 'EXPIRED' || end < today) return 'vencido'
   if (start > today) return 'proximo'
   const daysLeft = Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
   if (daysLeft <= 30) return 'porVencer'
@@ -99,6 +103,7 @@ function getDisplayStatus(item: RentalListItem): 'vigente' | 'proximo' | 'porVen
 }
 
 function getDaysLabel(item: RentalListItem): string {
+  if (item.status === 'CANCELLED') return 'Contrato cancelado'
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const end = parseCalendarDate(item.endDate)
@@ -134,6 +139,8 @@ const statusBadgeVariant = (
       return 'warning'
     case 'vencido':
       return 'error'
+    case 'cancelado':
+      return 'neutral'
     case 'proximo':
       return 'info'
     default:
@@ -149,6 +156,8 @@ const statusBadgeLabel = (display: string) => {
       return 'Por Vencer'
     case 'vencido':
       return 'Vencido'
+    case 'cancelado':
+      return 'Cancelado'
     case 'proximo':
       return 'Próximo'
     default:
@@ -412,7 +421,8 @@ async function handleExport() {
                       'bg-error-500': getDisplayStatus(row as RentalListItem) === 'vencido',
                       'bg-warning-500': getDisplayStatus(row as RentalListItem) === 'porVencer',
                       'bg-blue-light-500': getDisplayStatus(row as RentalListItem) === 'proximo',
-                      'bg-success-500': !['vencido', 'porVencer', 'proximo'].includes(getDisplayStatus(row as RentalListItem)),
+                      'bg-gray-400': getDisplayStatus(row as RentalListItem) === 'cancelado',
+                      'bg-success-500': !['vencido', 'porVencer', 'proximo', 'cancelado'].includes(getDisplayStatus(row as RentalListItem)),
                     }"
                   />
                   <div>
@@ -454,7 +464,7 @@ async function handleExport() {
                     <AppIcon icon="lucide:calendar" :size="16" color="var(--color-text-muted)" class="shrink-0" />
                     {{ formatDate((row as RentalListItem).startDate) }} - {{ formatDate((row as RentalListItem).endDate) }}
                   </span>
-                  <span :class="(getDisplayStatus(row as RentalListItem) === 'vencido'
+                  <span :class="getDisplayStatus(row as RentalListItem) === 'cancelado' ? 'text-gray-500 dark:text-gray-400' : (getDisplayStatus(row as RentalListItem) === 'vencido'
                           ? 'var(--color-error)'
                           : getDisplayStatus(row as RentalListItem) === 'porVencer'
                             ? 'var(--color-warning)'
