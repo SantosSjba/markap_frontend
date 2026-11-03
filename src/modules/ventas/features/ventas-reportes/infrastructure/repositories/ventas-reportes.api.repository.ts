@@ -2,6 +2,7 @@ import { apiClient } from '@shared/infrastructure/http/api-client'
 import {
   VENTAS_REPORTES_APP_SLUG,
   type VentasAgentPerformanceRow,
+  type VentasCommissionsReport,
   type VentasConversionReport,
   type VentasFinancialFlowReport,
   type VentasSalesByPeriodRow,
@@ -45,6 +46,11 @@ export const ventasReportesApiRepository: VentasReportesRepository = {
       .get<VentasFinancialFlowReport>(
         `/ventas-reports/financial-flow?${qs({ ...scope, ...params })}`,
       )
+      .then((r) => r.data),
+
+  commissions: (params: { startDate?: string; endDate?: string }) =>
+    apiClient
+      .get<VentasCommissionsReport>(`/ventas-reports/commissions?${qs({ ...scope, ...params })}`)
       .then((r) => r.data),
 
   summary: <K extends VentasSummaryKind>(kind: K, params: VentasSummaryParams) =>

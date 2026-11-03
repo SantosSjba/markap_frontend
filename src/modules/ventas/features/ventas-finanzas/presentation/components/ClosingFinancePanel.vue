@@ -25,6 +25,7 @@ import {
   useVentasMarkBuyerPaymentPaid,
 } from '../composables/useVentasFinanzas'
 import { useCurrencyCatalog } from '@shared/presentation/composables/useCurrencyCatalog'
+import CompanyCommissionSection from './CompanyCommissionSection.vue'
 
 /**
  * Cobranza y gastos de un cierre, en la moneda de la venta: cronograma de pagos del comprador
@@ -209,6 +210,14 @@ function submitCost() {
         </div>
       </div>
     </template>
+
+    <CompanyCommissionSection
+      v-if="profit"
+      :closing-id="closingId"
+      :final-price="profit.finalPrice"
+      :currency="currency"
+      :can-write="canWrite"
+    />
 
     <!-- Pagos del comprador -->
     <section>

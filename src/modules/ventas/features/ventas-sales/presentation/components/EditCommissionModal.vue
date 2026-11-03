@@ -18,6 +18,8 @@ export interface EditableCommission {
   currency: string
   calculationType: string
   percentApplied: number | null
+  /** En % pagada en otra moneda que la venta */
+  exchangeRate?: number | null
   status: string
   deductiblesTotal?: number
   agent: { fullName: string }
@@ -29,6 +31,8 @@ const props = defineProps<{
   commission: EditableCommission | null
   /** Precio sobre el que se calcula el %: precio final del cierre o, sin cierre, el del inmueble */
   basePrice: number | null
+  /** Moneda de la venta; si difiere de la de la comisión, el % va con tipo de cambio */
+  saleCurrency: string
 }>()
 
 const emit = defineEmits<{
@@ -44,6 +48,7 @@ const TYPE_OPTIONS = [
 const calculationType = ref<'PERCENT' | 'FIXED'>('PERCENT')
 const percent = ref<number | null>(null)
 const fixedAmount = ref<number | null>(null)
+const exchangeRate = ref<number | null>(null)
 const reason = ref('')
 const error = ref('')
 
@@ -54,6 +59,7 @@ watch(
     calculationType.value = c.calculationType === 'FIXED' ? 'FIXED' : 'PERCENT'
     percent.value = c.percentApplied
     fixedAmount.value = c.amount
+    exchangeRate.value = c.exchangeRate ?? null
     reason.value = ''
     error.value = ''
   },
@@ -63,6 +69,8 @@ watch(
 const round = (n: number) => Math.round(n * 100) / 100
 const currency = computed(() => props.commission?.currency ?? 'PEN')
 const deductibles = computed(() => props.commission?.deductiblesTotal ?? 0)
+/** En % con moneda distinta a la de la venta se convierte con el tipo de cambio */
+const needsRate = computed(() => calculationType.value === 'PERCENT' && currency.value !== props.saleCurrency)
 const paidSoFar = computed(() =>
   round((props.commission?.paymentParts ?? []).filter((p) => p.status === 'PAID').reduce((s, p) => s + p.amount, 0)),
 )
@@ -70,7 +78,8 @@ const paidSoFar = computed(() =>
 const newGross = computed(() => {
   if (calculationType.value === 'FIXED') return round(Number(fixedAmount.value) || 0)
   if (props.basePrice == null || props.basePrice <= 0) return null
-  return round(props.basePrice * ((Number(percent.value) || 0) / 100))
+  const rate = needsRate.value ? Number(exchangeRate.value) || 0 : 1
+  return round(props.basePrice * ((Number(percent.value) || 0) / 100) * rate)
 })
 const newNet = computed(() => (newGross.value == null ? null : Math.max(0, round(newGross.value - deductibles.value))))
 const balance = computed(() => (newNet.value == null ? null : round(newNet.value - paidSoFar.value)))
@@ -94,6 +103,10 @@ function submit() {
       error.value = 'El inmueble no tiene precio de venta: use un monto fijo.'
       return
     }
+    if (needsRate.value && !(Number(exchangeRate.value) > 0)) {
+      error.value = `Indique el tipo de cambio: cuántos ${currency.value} vale 1 ${props.saleCurrency}.`
+      return
+    }
   } else if (fixedAmount.value == null || Number(fixedAmount.value) < 0) {
     error.value = 'Indique un monto fijo válido.'
     return
@@ -114,6 +127,7 @@ function submit() {
         calculationType: calculationType.value,
         percent: calculationType.value === 'PERCENT' ? Number(percent.value) : null,
         fixedAmount: calculationType.value === 'FIXED' ? Number(fixedAmount.value) : null,
+        ...(needsRate.value ? { exchangeRate: Number(exchangeRate.value) } : {}),
         reason: reason.value.trim(),
       },
     },
@@ -152,7 +166,17 @@ function submit() {
         min="0"
         max="100"
         label="Porcentaje pactado (%)"
-        :hint="basePrice ? `Sobre ${formatCurrency(basePrice, currency)}` : 'El inmueble no tiene precio de venta'"
+        :hint="basePrice ? `Sobre ${formatCurrency(basePrice, saleCurrency)}` : 'El inmueble no tiene precio de venta'"
+      />
+      <FormInput
+        v-if="needsRate"
+        v-model="exchangeRate"
+        type="number"
+        step="0.0001"
+        min="0"
+        :label="`Tipo de cambio (1 ${saleCurrency} = ? ${currency})`"
+        :hint="`El % se calcula sobre el precio en ${saleCurrency} y se paga en ${currency}`"
+        required
       />
       <FormInput v-else v-model="fixedAmount" type="number" step="0.01" min="0" :label="`Monto fijo (${currency})`" />
 

@@ -1,3 +1,8 @@
+import type {
+  CompanyAccountSummary,
+  CompanyAccountTotal,
+} from '@modules/company-accounts/domain/company-account.types'
+
 /** Cobro de la comisión (ingreso de la distribución financiera): un solo pago. */
 export type CommissionStatus = 'PENDING' | 'PAID'
 
@@ -17,6 +22,8 @@ export interface RentalCommissionItem {
   paidDate: string | null
   /** Pendiente con fecha estimada vencida */
   isOverdue: boolean
+  /** Cuenta de la empresa donde ingresó el cobro */
+  account: CompanyAccountSummary | null
 }
 
 export interface RentalCommissionCurrencyTotals {
@@ -35,6 +42,8 @@ export interface RentalCommissionsList {
   total: number
   page: number
   limit: number
+  /** Cobradas por cuenta de la empresa y moneda */
+  paidByAccount: CompanyAccountTotal[]
 }
 
 export interface ListCommissionsParams {
@@ -50,4 +59,6 @@ export interface UpdateCommissionPayload {
   status?: CommissionStatus
   dueDate?: string | null
   paidDate?: string | null
+  /** Cuenta de la empresa donde ingresó (obligatoria al marcar como cobrada) */
+  accountId?: string | null
 }

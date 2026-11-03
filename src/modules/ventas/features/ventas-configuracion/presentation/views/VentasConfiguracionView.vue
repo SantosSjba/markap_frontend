@@ -28,23 +28,28 @@ import {
   useVentasSavePipelineStages,
   useVentasUpdateFinancingChannel,
 } from '../composables/useVentasConfig'
+import CompanyAccountsSection from '@modules/company-accounts/presentation/components/CompanyAccountsSection.vue'
 /**
  * Configuración de Ventas:
  * - Flujo del negocio: cómo avanza una venta, paso a paso, con las etapas legales del pipeline (nombres editables).
  * - Parametrización: catálogo de bancos y medios de pago que se elige en cada proceso.
  * Los códigos de proceso siguen la nomenclatura de Alquileres (`VENTA-<año>-<inmueble>`), sin series que configurar.
  */
-const { canWrite } = useApplicationAccess('ventas')
+const { canWrite, canAdmin } = useApplicationAccess('ventas')
 const route = useRoute()
 const router = useRouter()
 
 const tabs = [
   { id: 'flujo', label: 'Flujo del negocio', icon: 'lucide:workflow' },
   { id: 'parametros', label: 'Parametrización', icon: 'lucide:sliders-horizontal' },
+  { id: 'cuentas', label: 'Cuentas de la empresa', icon: 'lucide:landmark' },
 ] as const
 type Tab = (typeof tabs)[number]['id']
 const activeTab = computed<Tab>({
-  get: () => (route.query.tab === 'parametros' ? 'parametros' : 'flujo'),
+  get: () => {
+    const tab = route.query.tab
+    return tab === 'parametros' || tab === 'cuentas' ? tab : 'flujo'
+  },
   set: (tab) => void router.replace({ query: { ...route.query, tab } }),
 })
 
@@ -263,6 +268,15 @@ function toggleActive(row: VentasFinancingChannel, isActive: boolean) {
         </FormSectionCard>
       </div>
     </div>
+
+    <!-- ── Cuentas de la empresa ── -->
+    <CompanyAccountsSection
+      v-else-if="activeTab === 'cuentas'"
+      application-slug="ventas"
+      :can-write="canWrite"
+      :can-admin="canAdmin"
+      description="Cuentas bancarias, billeteras (Yape, Plin…) y caja de la empresa. Se eligen al cobrar la comisión de la inmobiliaria (dónde ingresó) y al pagar comisiones a asesores (desde dónde salió). Las inactivas dejan de ofrecerse, pero los pagos ya registrados las conservan."
+    />
 
     <!-- ── Parametrización ── -->
     <div v-else class="space-y-4">

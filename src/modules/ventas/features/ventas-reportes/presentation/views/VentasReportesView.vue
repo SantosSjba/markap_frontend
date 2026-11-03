@@ -15,6 +15,7 @@ import AgentsReportTab from '../components/AgentsReportTab.vue'
 import ConversionReportTab from '../components/ConversionReportTab.vue'
 import FinancialReportTab from '../components/FinancialReportTab.vue'
 import IndicatorsReportTab from '../components/IndicatorsReportTab.vue'
+import CommissionsReportTab from '../components/CommissionsReportTab.vue'
 /**
  * Reportes de Ventas (como en Alquileres): un periodo común (año, mes, rango o todo)
  * y una pestaña por reporte; cada monto se muestra en su moneda.
@@ -27,6 +28,7 @@ const reportTabs = [
   { id: 'asesores', label: 'Rendimiento de asesores', icon: 'lucide:user-check' },
   { id: 'conversion', label: 'Conversión', icon: 'lucide:git-branch' },
   { id: 'flujo', label: 'Flujo financiero', icon: 'lucide:wallet' },
+  { id: 'comisiones', label: 'Comisiones', icon: 'lucide:percent' },
   { id: 'indicadores', label: 'Indicadores', icon: 'lucide:gauge' },
 ] as const
 type ReportTab = (typeof reportTabs)[number]['id']
@@ -126,6 +128,7 @@ const pendingCommissions = computed(() =>
       <AgentsReportTab v-else-if="activeTab === 'asesores'" :params="params" :period-label="label" />
       <ConversionReportTab v-else-if="activeTab === 'conversion'" :params="params" :period-label="label" />
       <FinancialReportTab v-else-if="activeTab === 'flujo'" :params="params" :period-label="label" />
+      <CommissionsReportTab v-else-if="activeTab === 'comisiones'" :params="params" :period-label="label" />
       <IndicatorsReportTab v-else :params="params" :period-label="label" />
     </BaseCard>
   </div>

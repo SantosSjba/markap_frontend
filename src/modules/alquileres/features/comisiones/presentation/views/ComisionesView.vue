@@ -28,6 +28,8 @@ import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { formatShortDate, parseCalendarDate, toCalendarDateString } from '@shared/utils/formatters'
 import { useCurrencyCatalog } from '@shared/presentation/composables/useCurrencyCatalog'
 import { useCommissions, useUpdateCommission } from '../composables/useCommissions'
+import CompanyAccountSelect from '@modules/company-accounts/presentation/components/CompanyAccountSelect.vue'
+import CompanyAccountTotalsList from '@modules/company-accounts/presentation/components/CompanyAccountTotalsList.vue'
 import type {
   CommissionStatus,
   ListCommissionsParams,
@@ -68,6 +70,7 @@ const {
 
 const commissions = computed(() => result.value?.items ?? [])
 const totalsByCurrency = computed(() => result.value?.totalsByCurrency ?? [])
+const paidByAccount = computed(() => result.value?.paidByAccount ?? [])
 const totalItems = computed(() => result.value?.total ?? 0)
 const paginationProps = computed(() => {
   const totalPages = Math.max(1, Math.ceil(totalItems.value / pageSize.value))
@@ -151,6 +154,7 @@ const showModal = ref(false)
 const modalMode = ref<ModalMode>('pay')
 const selected = ref<RentalCommissionItem | null>(null)
 const modalDate = ref('')
+const modalAccountId = ref<string | null>(null)
 const modalError = ref('')
 const { mutateAsync: updateCommission, isPending: updating } = useUpdateCommission()
 
@@ -159,6 +163,7 @@ function openModal(item: RentalCommissionItem, mode: ModalMode) {
   modalMode.value = mode
   modalDate.value =
     mode === 'pay' ? (item.paidDate ?? toCalendarDateString()) : (item.dueDate ?? '')
+  modalAccountId.value = item.account?.id ?? null
   modalError.value = ''
   showModal.value = true
 }
@@ -174,12 +179,20 @@ async function submitModal() {
     modalError.value = 'Indica la fecha en que se cobró la comisión.'
     return
   }
+  if (modalMode.value === 'pay' && !modalAccountId.value && selected.value.status !== 'PAID') {
+    modalError.value = 'Selecciona la cuenta de la empresa donde ingresó la comisión.'
+    return
+  }
   try {
     await updateCommission({
       rentalId: selected.value.rentalId,
       data:
         modalMode.value === 'pay'
-          ? { status: 'PAID', paidDate: modalDate.value }
+          ? {
+              status: 'PAID',
+              paidDate: modalDate.value,
+              ...(modalAccountId.value ? { accountId: modalAccountId.value } : {}),
+            }
           : { dueDate: modalDate.value || null },
     })
     closeModal()
@@ -201,8 +214,25 @@ async function revertToPending(item: RentalCommissionItem) {
   })
 }
 
+const goToFinancialConfig = (item: RentalCommissionItem) =>
+  router.push({
+    name: 'alquileres-contratos-distribucion-financiera',
+    params: { id: item.rentalId },
+  })
+
+/** El monto de la comisión se edita mientras el contrato está vigente y aún no se cobró. */
+const canEditCommission = (item: RentalCommissionItem) =>
+  canWrite.value && item.status === 'PENDING' && item.rentalStatus === 'ACTIVE'
+
 function getActions(item: RentalCommissionItem) {
   const actions: { label: string; icon: string; onClick: () => void }[] = []
+  if (canEditCommission(item)) {
+    actions.push({
+      label: 'Editar comisión',
+      icon: 'lucide:pencil',
+      onClick: () => goToFinancialConfig(item),
+    })
+  }
   if (item.status === 'PAID') {
     actions.push(
       {
@@ -223,22 +253,18 @@ function getActions(item: RentalCommissionItem) {
       onClick: () => openModal(item, 'due'),
     })
   }
-  actions.push(
-    {
-      label: 'Ver alquiler',
-      icon: 'lucide:file-text',
-      onClick: () => router.push({ name: 'alquileres-contratos-detalle', params: { id: item.rentalId } }),
-    },
-    {
+  actions.push({
+    label: 'Ver alquiler',
+    icon: 'lucide:file-text',
+    onClick: () => router.push({ name: 'alquileres-contratos-detalle', params: { id: item.rentalId } }),
+  })
+  if (!canEditCommission(item)) {
+    actions.push({
       label: 'Ver distribución financiera',
       icon: 'lucide:sliders-horizontal',
-      onClick: () =>
-        router.push({
-          name: 'alquileres-contratos-distribucion-financiera',
-          params: { id: item.rentalId },
-        }),
-    },
-  )
+      onClick: () => goToFinancialConfig(item),
+    })
+  }
   return actions
 }
 
@@ -260,6 +286,7 @@ async function handleExport() {
       { header: 'Estado', key: 'status', width: 20 },
       { header: 'Fecha estimada', key: 'dueDate', width: 16 },
       { header: 'Fecha de cobro', key: 'paidDate', width: 16 },
+      { header: 'Cuenta de ingreso', key: 'account', width: 34 },
     ],
     rows: data.items.map((c) => ({
       rentalCode: c.rentalCode,
@@ -272,6 +299,7 @@ async function handleExport() {
       status: statusLabel(c),
       dueDate: formatDate(c.dueDate),
       paidDate: formatDate(c.paidDate),
+      account: c.account?.label ?? (c.status === 'PAID' ? 'Sin cuenta registrada' : '—'),
     })),
   })
 }
@@ -325,6 +353,16 @@ async function handleExport() {
       </template>
     </div>
 
+    <!-- Cobrado por cuenta de la empresa -->
+    <BaseCard v-if="paidByAccount.length" class="block">
+      <div class="mb-2 flex items-center gap-2">
+        <AppIcon icon="lucide:landmark" :size="16" class="text-gray-400" />
+        <h3 class="text-sm font-semibold text-gray-800 dark:text-white/90">Cobrado por cuenta</h3>
+        <span class="text-xs text-gray-400 dark:text-gray-500">según el filtro de búsqueda</span>
+      </div>
+      <CompanyAccountTotalsList :totals="paidByAccount" count-label="cobros" />
+    </BaseCard>
+
     <BaseCard padding="none" class="block overflow-hidden">
       <div class="overflow-x-auto">
         <div
@@ -357,6 +395,9 @@ async function handleExport() {
               <p class="text-xs mt-0.5 text-gray-400 dark:text-gray-500">
                 Inicio: {{ formatDate((row as RentalCommissionItem).contractStartDate) }}
               </p>
+              <Badge v-if="(row as RentalCommissionItem).rentalStatus === 'CANCELLED'" variant="neutral" class="mt-1">
+                Contrato cancelado
+              </Badge>
             </td>
             <td class="py-3 px-4 text-sm">
               <p class="text-gray-800 dark:text-white/90">{{ (row as RentalCommissionItem).ownerName }}</p>
@@ -382,6 +423,10 @@ async function handleExport() {
               </Badge>
               <p v-if="(row as RentalCommissionItem).paidDate" class="text-xs mt-1 text-gray-500 dark:text-gray-400">
                 Cobrada el {{ formatDate((row as RentalCommissionItem).paidDate) }}
+              </p>
+              <p v-if="(row as RentalCommissionItem).account" class="flex items-center gap-1 text-xs mt-0.5 text-gray-500 dark:text-gray-400">
+                <AppIcon icon="lucide:landmark" :size="12" class="shrink-0" />
+                {{ (row as RentalCommissionItem).account?.label }}
               </p>
             </td>
             <td class="py-3 px-4">
@@ -445,6 +490,14 @@ async function handleExport() {
             ? 'El ingreso aparecerá en los reportes en el mes de esta fecha.'
             : 'Déjala vacía si aún no hay una fecha acordada.'"
           :required="modalMode === 'pay'"
+        />
+        <CompanyAccountSelect
+          v-if="modalMode === 'pay' && selected"
+          v-model="modalAccountId"
+          application-slug="alquileres"
+          :currency="selected.currency"
+          label="Cuenta donde ingresó"
+          :required="selected.status !== 'PAID'"
         />
         <p class="text-xs text-gray-500 dark:text-gray-400">
           El monto sale del ingreso de la distribución financiera del alquiler.

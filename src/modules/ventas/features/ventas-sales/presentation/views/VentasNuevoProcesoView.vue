@@ -289,7 +289,7 @@ function submit() {
 
         <FormSectionCard
           title="Comisiones de asesores"
-          :subtitle="`En % sobre el precio (${propertyCurrency}) o monto fijo en cualquier moneda`"
+          :subtitle="`En % sobre el precio (${propertyCurrency}) o monto fijo; se sugiere ${propertyCurrency}, pero puede pagarse en otra moneda`"
           help="Cada asesor que participa recibe su comisión: un porcentaje del precio del inmueble o un monto fijo. Se pueden ajustar después en el proceso; se pagan desde Ventas › Comisiones."
         >
           <ProcessCommissionsEditor

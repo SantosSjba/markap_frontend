@@ -52,7 +52,11 @@ export function commissionBasePrice(r: CommissionRow): number | null {
 
 export function commissionCalculationLabel(r: CommissionRow): string {
   if (r.calculationType === 'FIXED') return 'Monto fijo'
-  return r.percentApplied != null ? `${r.percentApplied} % del precio` : 'Porcentaje'
+  if (r.percentApplied == null) return 'Porcentaje'
+  // Pagada en otra moneda que la venta: se muestra el tipo de cambio usado
+  return r.exchangeRate != null
+    ? `${r.percentApplied} % del precio · T.C. 1 ${commissionBaseCurrency(r)} = ${r.exchangeRate} ${r.currency}`
+    : `${r.percentApplied} % del precio`
 }
 
 export const commissionGross = (r: CommissionRow) => r.grossAmount ?? r.amount

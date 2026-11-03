@@ -2,7 +2,11 @@ import { ventasFinanzasRepositoryKey } from '../../application/ports/ventas-fina
 import { useService } from '@shared/presentation/di/services'
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/vue-query'
 import { computed, unref, type Ref } from 'vue'
-import type { CommissionListParams, UpdateCommissionBody } from '../../domain/finanzas.types'
+import type {
+  CommissionListParams,
+  UpdateCommissionBody,
+  UpsertCompanyCommissionBody,
+} from '../../domain/finanzas.types'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { invalidateQuerySubtree } from '@shared/utils/invalidateQuerySubtree'
@@ -17,6 +21,8 @@ export const ventasFinanzasKeys = {
   profiles: () => [...ventasFinanzasKeys.root, 'profiles'] as const,
   profitability: (closingId: string) =>
     [...ventasFinanzasKeys.root, 'profitability', closingId] as const,
+  companyCommission: (closingId: string) =>
+    [...ventasFinanzasKeys.root, 'company-commission', closingId] as const,
 }
 
 export function invalidateVentasFinanzasCache(qc: QueryClient) {
@@ -106,8 +112,8 @@ export function useVentasMarkCommissionPaid() {
   const ventasFinanzasRepository = useService(ventasFinanzasRepositoryKey)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, paidAt }: { id: string; paidAt?: string | null }) =>
-      ventasFinanzasRepository.markCommissionPaid(id, paidAt ? { paidAt } : undefined),
+    mutationFn: ({ id, paidAt, accountId }: { id: string; paidAt?: string | null; accountId: string }) =>
+      ventasFinanzasRepository.markCommissionPaid(id, { paidAt: paidAt || null, accountId }),
     onSuccess: () => {
       void invalidateVentasSalesAndFinanzas(qc)
       void markapAlert.toast.success('Comisión marcada como pagada')
@@ -120,8 +126,8 @@ export function useVentasMarkCommissionPaymentPartPaid() {
   const ventasFinanzasRepository = useService(ventasFinanzasRepositoryKey)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ partId, paidAt }: { partId: string; paidAt?: string | null }) =>
-      ventasFinanzasRepository.markCommissionPaymentPartPaid(partId, paidAt ? { paidAt } : undefined),
+    mutationFn: ({ partId, paidAt, accountId }: { partId: string; paidAt?: string | null; accountId: string }) =>
+      ventasFinanzasRepository.markCommissionPaymentPartPaid(partId, { paidAt: paidAt || null, accountId }),
     onSuccess: () => {
       void invalidateVentasSalesAndFinanzas(qc)
       void markapAlert.toast.success('Cuota marcada como pagada')
@@ -204,5 +210,56 @@ export function useVentasClosingProfitability(closingId: Ref<string> | string) {
     queryKey: computed(() => ventasFinanzasKeys.profitability(unref(closingId))),
     queryFn: () => ventasFinanzasRepository.getProfitability(unref(closingId)),
     enabled: computed(() => !!unref(closingId)),
+  })
+}
+
+/** Comisión que cobra la inmobiliaria por un cierre */
+export function useVentasCompanyCommission(closingId: Ref<string>) {
+  const ventasFinanzasRepository = useService(ventasFinanzasRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => ventasFinanzasKeys.companyCommission(closingId.value)),
+    queryFn: () => ventasFinanzasRepository.getCompanyCommission(closingId.value),
+    enabled: computed(() => !!closingId.value),
+  })
+}
+
+export function useVentasUpsertCompanyCommission() {
+  const ventasFinanzasRepository = useService(ventasFinanzasRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ closingId, body }: { closingId: string; body: UpsertCompanyCommissionBody }) =>
+      ventasFinanzasRepository.upsertCompanyCommission(closingId, body),
+    onSuccess: () => {
+      void invalidateVentasSalesAndFinanzas(qc)
+      void markapAlert.toast.success('Comisión de la inmobiliaria guardada')
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo guardar', getApiErrorMessage(e)),
+  })
+}
+
+export function useVentasCollectCompanyCommission() {
+  const ventasFinanzasRepository = useService(ventasFinanzasRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, paidAt, accountId }: { id: string; paidAt: string; accountId: string }) =>
+      ventasFinanzasRepository.markCompanyCommissionCollected(id, { paidAt, accountId }),
+    onSuccess: () => {
+      void invalidateVentasSalesAndFinanzas(qc)
+      void markapAlert.toast.success('Cobro de la comisión registrado')
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo registrar el cobro', getApiErrorMessage(e)),
+  })
+}
+
+export function useVentasCompanyCommissionPending() {
+  const ventasFinanzasRepository = useService(ventasFinanzasRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => ventasFinanzasRepository.markCompanyCommissionPending(id),
+    onSuccess: () => {
+      void invalidateVentasSalesAndFinanzas(qc)
+      void markapAlert.toast.success('La comisión volvió a pendiente')
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo actualizar', getApiErrorMessage(e)),
   })
 }

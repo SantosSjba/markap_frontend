@@ -9,6 +9,7 @@ import {
   type DocumentationCostRow,
   type ProfitabilitySummary,
   type UpdateCommissionBody,
+  type CompanyCommission,
 } from '../../domain/finanzas.types'
 import type { VentasFinanzasRepository } from '../../domain/repositories/ventas-finanzas.repository'
 const scope = { applicationSlug: VENTAS_FINANZAS_APP_SLUG } as const
@@ -22,6 +23,36 @@ function qs(params: Record<string, string | number | undefined>) {
 }
 
 export const ventasFinanzasApiRepository: VentasFinanzasRepository = {
+  getCompanyCommission: (closingId) =>
+    apiClient
+      .get<CompanyCommission | null>(
+        `/ventas-company-commissions/closings/${encodeURIComponent(closingId)}?${qs({ ...scope })}`,
+      )
+      .then((r) => r.data || null),
+
+  upsertCompanyCommission: (closingId, body) =>
+    apiClient
+      .put<CompanyCommission>(
+        `/ventas-company-commissions/closings/${encodeURIComponent(closingId)}?${qs({ ...scope })}`,
+        body,
+      )
+      .then((r) => r.data),
+
+  markCompanyCommissionCollected: (id, body) =>
+    apiClient
+      .patch<CompanyCommission>(
+        `/ventas-company-commissions/${encodeURIComponent(id)}/mark-collected?${qs({ ...scope })}`,
+        body,
+      )
+      .then((r) => r.data),
+
+  markCompanyCommissionPending: (id) =>
+    apiClient
+      .patch<CompanyCommission>(
+        `/ventas-company-commissions/${encodeURIComponent(id)}/mark-pending?${qs({ ...scope })}`,
+      )
+      .then((r) => r.data),
+
   listBuyerPayments: (params: {
     page?: number
     limit?: number
@@ -68,19 +99,19 @@ export const ventasFinanzasApiRepository: VentasFinanzasRepository = {
       .get<CommissionStats>(`/ventas-finanzas/commissions/stats?${qs({ ...scope })}`)
       .then((r) => r.data),
 
-  markCommissionPaid: (id: string, body?: { paidAt?: string | null }) =>
+  markCommissionPaid: (id, body) =>
     apiClient
       .patch(
         `/ventas-finanzas/commissions/${encodeURIComponent(id)}/mark-paid?${qs({ ...scope })}`,
-        body ?? {},
+        body,
       )
       .then((r) => r.data),
 
-  markCommissionPaymentPartPaid: (partId: string, body?: { paidAt?: string | null }) =>
+  markCommissionPaymentPartPaid: (partId, body) =>
     apiClient
       .patch(
         `/ventas-finanzas/commission-payment-parts/${encodeURIComponent(partId)}/mark-paid?${qs({ ...scope })}`,
-        body ?? {},
+        body,
       )
       .then((r) => r.data),
 

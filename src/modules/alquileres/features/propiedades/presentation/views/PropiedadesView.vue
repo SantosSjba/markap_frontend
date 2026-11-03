@@ -153,6 +153,8 @@ const tableColumns = [
 
 const goToNew = () => router.push('/alquileres/propiedades/nueva')
 const goToEdit = (row: PropertyListItem) => router.push(`/alquileres/propiedades/${row.id}/editar`)
+const goToRentalHistory = (row: PropertyListItem) =>
+  router.push(`/alquileres/propiedades/${row.id}/historial-alquileres`)
 
 const showStatusModal = ref(false)
 const propertyForStatus = ref<PropertyListItem | null>(null)
@@ -221,6 +223,11 @@ const executeDeleteProperty = () => {
 const getActions = (row: PropertyListItem) => {
   const items: { label: string; icon: string; onClick: () => void }[] = [
     { label: 'Editar', icon: 'lucide:pencil', onClick: () => goToEdit(row) },
+    {
+      label: 'Historial de alquileres',
+      icon: 'lucide:history',
+      onClick: () => goToRentalHistory(row),
+    },
   ]
   if (row.hasActiveRental) {
     items.push({

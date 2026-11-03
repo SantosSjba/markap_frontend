@@ -5,8 +5,9 @@ import type {
 } from './sales.types'
 /**
  * Borradores de comisión del formulario de proceso: cálculo de bruto, neto y cuotas,
- * y armado del payload. En % la comisión sale del precio del inmueble y va en su moneda;
- * el monto fijo puede ir en otra moneda. Deducibles y cuotas van en la moneda de la comisión.
+ * y armado del payload. Se sugiere la moneda del inmueble, pero la comisión puede pagarse en
+ * otra: en monto fijo se escribe en ella; en % se convierte con el tipo de cambio.
+ * Deducibles y cuotas van en la moneda de la comisión.
  */
 
 export const MAX_PAYMENT_PARTS = 36
@@ -29,8 +30,10 @@ export type CommissionDraft = {
   agentId: string
   calculationType: SaleCommissionCalculationType
   value: string
-  /** Moneda del monto fijo (en % manda la del inmueble) */
+  /** Moneda de la comisión; vacía = la del inmueble (sugerida) */
   currency: string
+  /** En % con otra moneda: 1 unidad de la moneda del inmueble = exchangeRate de la comisión */
+  exchangeRate: string
   paymentParts: PaymentPartDraft[]
   deductibles: DeductibleDraft[]
 }
@@ -70,12 +73,13 @@ export function buildEqualPaymentParts(count: number, existing?: PaymentPartDraf
   return parts
 }
 
-export function newCommissionDraft(currency = 'PEN'): CommissionDraft {
+export function newCommissionDraft(): CommissionDraft {
   return {
     agentId: '',
     calculationType: 'PERCENT',
     value: '',
-    currency,
+    currency: '',
+    exchangeRate: '',
     paymentParts: buildEqualPaymentParts(1),
     deductibles: [],
   }
@@ -83,17 +87,28 @@ export function newCommissionDraft(currency = 'PEN'): CommissionDraft {
 
 /** Moneda efectiva de la comisión */
 export function commissionCurrency(row: CommissionDraft, propertyCurrency: string): string {
-  return row.calculationType === 'PERCENT' ? propertyCurrency : row.currency || propertyCurrency
+  return row.currency || propertyCurrency
 }
 
-/** Comisión bruta; en % necesita el precio del inmueble (0 si aún no tiene) */
-export function commissionGross(row: CommissionDraft, salePrice: number | null): number | null {
+/** En % pagada en otra moneda que el inmueble se necesita el tipo de cambio */
+export function needsExchangeRate(row: CommissionDraft, propertyCurrency: string): boolean {
+  return row.calculationType === 'PERCENT' && commissionCurrency(row, propertyCurrency) !== propertyCurrency
+}
+
+/** Comisión bruta; en % necesita el precio del inmueble y, en otra moneda, el tipo de cambio (0 si faltan) */
+export function commissionGross(
+  row: CommissionDraft,
+  salePrice: number | null,
+  propertyCurrency: string,
+): number | null {
   const v = parseNum(row.value)
   if (v == null) return null
   if (row.calculationType === 'FIXED') return v >= 0 ? round2(v) : null
   if (v < 0 || v > 100) return null
   if (salePrice == null || salePrice <= 0) return 0
-  return round2(salePrice * (v / 100))
+  const rate = needsExchangeRate(row, propertyCurrency) ? parseNum(row.exchangeRate) : 1
+  if (rate == null || rate <= 0) return 0
+  return round2(salePrice * (v / 100) * rate)
 }
 
 export function deductiblesTotal(row: CommissionDraft): number {
@@ -103,15 +118,23 @@ export function deductiblesTotal(row: CommissionDraft): number {
   }, 0)
 }
 
-export function commissionNet(row: CommissionDraft, salePrice: number | null): number | null {
-  const gross = commissionGross(row, salePrice)
+export function commissionNet(
+  row: CommissionDraft,
+  salePrice: number | null,
+  propertyCurrency: string,
+): number | null {
+  const gross = commissionGross(row, salePrice, propertyCurrency)
   if (gross == null) return null
   return Math.max(0, round2(gross - deductiblesTotal(row)))
 }
 
 /** Monto de cada cuota según su % del neto (la última absorbe el redondeo) */
-export function paymentPartAmounts(row: CommissionDraft, salePrice: number | null): number[] {
-  const net = commissionNet(row, salePrice)
+export function paymentPartAmounts(
+  row: CommissionDraft,
+  salePrice: number | null,
+  propertyCurrency: string,
+): number[] {
+  const net = commissionNet(row, salePrice, propertyCurrency)
   if (net == null || net <= 0) return row.paymentParts.map(() => 0)
   const amounts: number[] = []
   let assigned = 0
@@ -140,7 +163,7 @@ export function commissionTotalsByCurrency(
   const totals = new Map<string, number>()
   for (const row of rows) {
     if (!row.agentId) continue
-    const gross = commissionGross(row, salePrice)
+    const gross = commissionGross(row, salePrice, propertyCurrency)
     if (gross == null) continue
     const cur = commissionCurrency(row, propertyCurrency)
     totals.set(cur, round2((totals.get(cur) ?? 0) + gross))
@@ -185,7 +208,17 @@ export function buildCommissionsPayload(
         error: `Las cuotas de cada comisión deben sumar 100 % (actual: ${round2(paymentPartsPercentSum(row))} %).`,
       }
     }
-    const amounts = paymentPartAmounts(row, salePrice)
+    let exchangeRate: number | null = null
+    if (needsExchangeRate(row, propertyCurrency)) {
+      exchangeRate = parseNum(row.exchangeRate)
+      if (exchangeRate == null || exchangeRate <= 0) {
+        return {
+          ok: false,
+          error: `Indique el tipo de cambio: cuántos ${commissionCurrency(row, propertyCurrency)} vale 1 ${propertyCurrency}.`,
+        }
+      }
+    }
+    const amounts = paymentPartAmounts(row, salePrice, propertyCurrency)
     const paymentParts = row.paymentParts.map((p, i) => {
       const pct = parseNum(p.percentOfNet)
       return {
@@ -196,11 +229,17 @@ export function buildCommissionsPayload(
       }
     })
 
-    const base = { agentId: row.agentId, calculationType: row.calculationType, paymentParts, deductibles }
+    const base = {
+      agentId: row.agentId,
+      calculationType: row.calculationType,
+      currency: commissionCurrency(row, propertyCurrency),
+      paymentParts,
+      deductibles,
+    }
     payload.push(
       row.calculationType === 'FIXED'
-        ? { ...base, fixedAmount: v, currency: commissionCurrency(row, propertyCurrency) }
-        : { ...base, percent: v },
+        ? { ...base, fixedAmount: v }
+        : { ...base, percent: v, ...(exchangeRate != null ? { exchangeRate } : {}) },
     )
   }
   return { ok: true, payload }

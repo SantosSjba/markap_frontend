@@ -7,8 +7,22 @@ import type {
   DocumentationCostRow,
   ProfitabilitySummary,
   UpdateCommissionBody,
+  CompanyCommission,
+  UpsertCompanyCommissionBody,
 } from '../finanzas.types'
 export interface VentasFinanzasRepository {
+  /** Comisión de la inmobiliaria de un cierre (null si aún no se registró) */
+  getCompanyCommission: (closingId: string) => Promise<CompanyCommission | null>
+  upsertCompanyCommission: (
+    closingId: string,
+    body: UpsertCompanyCommissionBody,
+  ) => Promise<CompanyCommission>
+  /** Cobro: fecha y cuenta de la empresa donde ingresó */
+  markCompanyCommissionCollected: (
+    id: string,
+    body: { paidAt: string; accountId: string },
+  ) => Promise<CompanyCommission>
+  markCompanyCommissionPending: (id: string) => Promise<CompanyCommission>
   listBuyerPayments: (params: {
     page?: number
     limit?: number
@@ -31,11 +45,9 @@ export interface VentasFinanzasRepository {
     total: number
   }>
   getCommissionStats: () => Promise<CommissionStats>
-  markCommissionPaid: (id: string, body?: { paidAt?: string | null }) => Promise<unknown>
-  markCommissionPaymentPartPaid: (
-    partId: string,
-    body?: { paidAt?: string | null },
-  ) => Promise<unknown>
+  /** Pago al asesor: la cuenta es desde donde salió el dinero */
+  markCommissionPaid: (id: string, body: CommissionPayoutBody) => Promise<unknown>
+  markCommissionPaymentPartPaid: (partId: string, body: CommissionPayoutBody) => Promise<unknown>
   recalculateCommission: (id: string) => Promise<unknown>
   updateCommission: (id: string, body: UpdateCommissionBody) => Promise<CommissionRow>
   listCommissionProfiles: () => Promise<CommissionProfileRow[]>
@@ -58,4 +70,9 @@ export interface VentasFinanzasRepository {
     expenseDate?: string | null
   }) => Promise<unknown>
   getProfitability: (closingId: string) => Promise<ProfitabilitySummary>
+}
+
+export interface CommissionPayoutBody {
+  paidAt?: string | null
+  accountId: string
 }

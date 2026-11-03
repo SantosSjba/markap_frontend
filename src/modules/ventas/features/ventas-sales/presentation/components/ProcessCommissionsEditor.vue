@@ -14,6 +14,7 @@ import {
   commissionGross,
   commissionNet,
   deductiblesTotal,
+  needsExchangeRate,
   newCommissionDraft,
   parseNum,
   paymentPartAmounts,
@@ -23,8 +24,8 @@ import {
 import VentasAgenteFormModal from '../../../agentes/presentation/components/VentasAgenteFormModal.vue'
 /**
  * ProcessCommissionsEditor — comisiones de asesores de un proceso de venta:
- * % del precio (en la moneda del inmueble) o monto fijo (en la moneda elegida),
- * con deducibles y plan de cuotas sobre el neto. Los cálculos viven en `commission-draft.ts`.
+ * % del precio o monto fijo. Se sugiere la moneda del inmueble, pero puede pagarse en otra
+ * (en % con tipo de cambio), con deducibles y plan de cuotas sobre el neto. Los cálculos viven en `commission-draft.ts`.
  */
 
 const props = withDefaults(
@@ -55,12 +56,19 @@ function agentOptionsFor(index: number) {
 const money = (amount: number | null, row: CommissionDraft) =>
   formatCurrency(amount ?? 0, commissionCurrency(row, props.propertyCurrency))
 
+/** Elegir la moneda del inmueble vuelve a la sugerida (sigue al inmueble si cambia) */
+function setCommissionCurrency(row: CommissionDraft, value: string | number | null) {
+  const code = value == null ? '' : String(value)
+  row.currency = code === props.propertyCurrency ? '' : code
+  if (!row.currency) row.exchangeRate = ''
+}
+
 // Mantiene los montos de cada cuota al día con el neto
 watch(
-  [rows, () => props.salePrice],
+  [rows, () => props.salePrice, () => props.propertyCurrency],
   () => {
     for (const row of rows.value) {
-      const amounts = paymentPartAmounts(row, props.salePrice)
+      const amounts = paymentPartAmounts(row, props.salePrice, props.propertyCurrency)
       row.paymentParts.forEach((part, i) => {
         const amt = amounts[i] ?? 0
         const next = amt > 0 ? String(amt) : ''
@@ -72,11 +80,11 @@ watch(
 )
 
 function addRow() {
-  rows.value.push(newCommissionDraft(props.propertyCurrency))
+  rows.value.push(newCommissionDraft())
 }
 function removeRow(i: number) {
   rows.value.splice(i, 1)
-  if (!rows.value.length) rows.value.push(newCommissionDraft(props.propertyCurrency))
+  if (!rows.value.length) rows.value.push(newCommissionDraft())
 }
 function setPartsCount(row: CommissionDraft, raw: string | number) {
   const n = parseNum(raw)
@@ -172,30 +180,34 @@ const hasPrice = computed(() => props.salePrice != null && props.salePrice > 0)
           :placeholder="row.calculationType === 'PERCENT' ? '3' : '5000'"
         />
         <FormSelect
-          v-if="row.calculationType === 'FIXED'"
-          v-model="row.currency"
           class="sm:col-span-2"
           label="Moneda"
           :options="currencyOptions"
+          :model-value="commissionCurrency(row, propertyCurrency)"
+          @update:model-value="(v: string | number | null) => setCommissionCurrency(row, v)"
         />
         <FormInput
-          v-else
-          class="sm:col-span-2"
-          label="Moneda"
-          :model-value="propertyCurrency"
-          disabled
-          hint="La del inmueble"
+          v-if="needsExchangeRate(row, propertyCurrency)"
+          v-model="row.exchangeRate"
+          class="sm:col-span-6"
+          type="number"
+          min="0"
+          step="0.0001"
+          :label="`Tipo de cambio (1 ${propertyCurrency} = ? ${commissionCurrency(row, propertyCurrency)})`"
+          placeholder="3.75"
+          :hint="`El % se calcula sobre el precio en ${propertyCurrency} y se paga en ${commissionCurrency(row, propertyCurrency)}`"
+          required
         />
       </div>
 
       <!-- Bruto / deducibles / neto -->
       <div
-        v-if="row.agentId && commissionGross(row, salePrice) != null"
+        v-if="row.agentId && commissionGross(row, salePrice, propertyCurrency) != null"
         class="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-gray-50 p-3 text-center dark:bg-white/3"
       >
         <div>
           <p class="text-theme-xs text-gray-400 dark:text-gray-500">Bruto</p>
-          <p class="text-sm font-semibold tabular-nums text-gray-800 dark:text-white/90">{{ money(commissionGross(row, salePrice), row) }}</p>
+          <p class="text-sm font-semibold tabular-nums text-gray-800 dark:text-white/90">{{ money(commissionGross(row, salePrice, propertyCurrency), row) }}</p>
         </div>
         <div>
           <p class="text-theme-xs text-gray-400 dark:text-gray-500">Deducibles</p>
@@ -203,7 +215,7 @@ const hasPrice = computed(() => props.salePrice != null && props.salePrice > 0)
         </div>
         <div>
           <p class="text-theme-xs text-gray-400 dark:text-gray-500">Neto a pagar</p>
-          <p class="text-sm font-bold tabular-nums text-brand-500 dark:text-brand-400">{{ money(commissionNet(row, salePrice), row) }}</p>
+          <p class="text-sm font-bold tabular-nums text-brand-500 dark:text-brand-400">{{ money(commissionNet(row, salePrice, propertyCurrency), row) }}</p>
         </div>
       </div>
 

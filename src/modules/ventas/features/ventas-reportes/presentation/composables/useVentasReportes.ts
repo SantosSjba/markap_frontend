@@ -21,6 +21,7 @@ export const ventasReportesKeys = {
   conversion: (p: object) => [...ventasReportesKeys.root, 'conversion', p] as const,
   financialFlow: (p: object) => [...ventasReportesKeys.root, 'financial-flow', p] as const,
   summary: (kind: string, p: object) => [...ventasReportesKeys.root, 'summary', kind, p] as const,
+  commissions: (p: object) => [...ventasReportesKeys.root, 'commissions', p] as const,
 }
 
 export function invalidateVentasReportesCache(qc: QueryClient) {
@@ -154,6 +155,21 @@ export function useVentasReportSummary<K extends VentasSummaryKind>(
     queryKey: computed(() => ventasReportesKeys.summary(kind, params.value)),
     queryFn: () => ventasReportesRepository.summary(kind, params.value),
     enabled: computed(() => enabled.value && !!params.value.startDate && !!params.value.endDate),
+    placeholderData: (prev) => prev,
+    retry: 1,
+  })
+}
+
+/** Comisiones del periodo: ingreso de la inmobiliaria y pagos a asesores, por cuenta */
+export function useVentasCommissionsReport(params: Ref<{ startDate: string; endDate: string }>) {
+  const ventasReportesRepository = useService(ventasReportesRepositoryKey)
+  return useQuery({
+    queryKey: computed(() =>
+      ventasReportesKeys.commissions({ startDate: params.value.startDate, endDate: params.value.endDate }),
+    ),
+    queryFn: () =>
+      ventasReportesRepository.commissions({ startDate: params.value.startDate, endDate: params.value.endDate }),
+    enabled: computed(() => !!params.value.startDate && !!params.value.endDate),
     placeholderData: (prev) => prev,
     retry: 1,
   })

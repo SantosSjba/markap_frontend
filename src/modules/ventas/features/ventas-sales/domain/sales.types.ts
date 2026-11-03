@@ -42,6 +42,8 @@ export interface SaleProcessCommission {
   netPayable?: number
   calculationType: SaleCommissionCalculationType | string
   percentApplied: number | null
+  /** En % pagada en otra moneda que la venta */
+  exchangeRate?: number | null
   status: string
   paidAt: string | null
   saleClosingId: string | null
@@ -68,8 +70,10 @@ export interface CreateProcessCommissionInput {
   calculationType: SaleCommissionCalculationType
   percent?: number | null
   fixedAmount?: number | null
-  /** Solo monto fijo; en % se usa la moneda del inmueble */
+  /** Moneda de la comisión; por defecto la del inmueble */
   currency?: string | null
+  /** En % con otra moneda: 1 unidad de la moneda del inmueble = exchangeRate de la comisión */
+  exchangeRate?: number | null
   paymentParts?: CreateProcessCommissionPaymentPartInput[]
   deductibles?: CreateProcessCommissionDeductibleInput[]
 }

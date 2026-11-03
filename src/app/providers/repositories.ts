@@ -18,6 +18,8 @@ import { propertiesRepositoryKey as alquileresPropiedadesKey } from '@modules/al
 import { propertiesApiRepository as alquileresPropiedadesAdapter } from '@modules/alquileres/features/propiedades/infrastructure/repositories/properties.api.repository'
 import { reportesRepositoryKey as alquileresReportesKey } from '@modules/alquileres/features/reportes/application/ports/reportes.port'
 import { reportesApiRepository as alquileresReportesAdapter } from '@modules/alquileres/features/reportes/infrastructure/repositories/reportes.api.repository'
+import { companyAccountsRepositoryKey as companyAccountsKey } from '@modules/company-accounts/application/ports/company-accounts.port'
+import { companyAccountsApiRepository as companyAccountsAdapter } from '@modules/company-accounts/infrastructure/repositories/company-accounts.api.repository'
 import { applicationsRepositoryKey as applicationsKey } from '@modules/applications/application/ports/applications.port'
 import { applicationsApiRepository as applicationsAdapter } from '@modules/applications/infrastructure/repositories/applications.api.repository'
 import { arquitecturaClientsRepositoryKey as arquitecturaClientesKey } from '@modules/arquitectura/features/clientes/application/ports/clients.port'
@@ -158,6 +160,7 @@ export function installRepositories(app: App): void {
   provideService(app, alquileresPropiedadesKey, alquileresPropiedadesAdapter)
   provideService(app, alquileresReportesKey, alquileresReportesAdapter)
   provideService(app, applicationsKey, applicationsAdapter)
+  provideService(app, companyAccountsKey, companyAccountsAdapter)
   provideService(app, arquitecturaClientesKey, arquitecturaClientesAdapter)
   provideService(app, arquitecturaConfiguracionKey, arquitecturaConfiguracionAdapter)
   provideService(app, arquitecturaCronogramaKey, arquitecturaCronogramaAdapter)

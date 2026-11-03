@@ -1,3 +1,9 @@
+import type {
+  CompanyAccountSummary,
+  CompanyAccountTotal,
+} from '@modules/company-accounts/domain/company-account.types'
+import type { CompanyCommission } from '../../ventas-finanzas/domain/finanzas.types'
+
 export const VENTAS_REPORTES_APP_SLUG = 'ventas' as const
 
 export interface VentasSalesByPeriodRow {
@@ -144,4 +150,42 @@ export interface VentasSummaryByKind {
   agents: AgentsSummary
   conversion: ConversionSummary
   financial: FinancialSummary
+}
+
+export interface CommissionCurrencyCount {
+  currency: string
+  count: number
+  amount: number
+}
+
+/** Pago a un asesor registrado en el periodo (cuota o comisión completa) */
+export interface VentasAgentPayoutRow {
+  id: string
+  commissionId: string
+  paidAt: string
+  amount: number
+  currency: string
+  agent: { id: string; fullName: string }
+  label: string
+  propertyCode: string | null
+  saleCode: string | null
+  account: CompanyAccountSummary | null
+}
+
+/** Reportes › Comisiones: ingreso de la inmobiliaria y pagos a asesores, por cuenta */
+export interface VentasCommissionsReport {
+  /** Cobradas por la inmobiliaria con fecha de cobro en el periodo */
+  companyCollected: {
+    totalsByCurrency: CommissionCurrencyCount[]
+    byAccount: CompanyAccountTotal[]
+    items: CompanyCommission[]
+  }
+  /** Por cobrar de las ventas cerradas en el periodo */
+  companyPending: { totalsByCurrency: CommissionCurrencyCount[]; items: CompanyCommission[] }
+  /** Pagado a asesores en el periodo */
+  agentPayouts: {
+    totalsByCurrency: CommissionCurrencyCount[]
+    byAccount: CompanyAccountTotal[]
+    items: VentasAgentPayoutRow[]
+  }
 }

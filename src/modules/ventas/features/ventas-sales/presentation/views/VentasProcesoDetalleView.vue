@@ -51,6 +51,7 @@ import SeparationFormModal from '../components/SeparationFormModal.vue'
 import ClosingFormModal from '../components/ClosingFormModal.vue'
 import EditCommissionModal from '../components/EditCommissionModal.vue'
 import ClosingFinancePanel from '../../../ventas-finanzas/presentation/components/ClosingFinancePanel.vue'
+import CommissionPayoutModal from '../../../ventas-finanzas/presentation/components/CommissionPayoutModal.vue'
 import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
 import FileDropzone from '@shared/presentation/components/forms/FileDropzone.vue'
 import { useOpenStoredFile } from '@shared/presentation/composables/useOpenStoredFile'
@@ -184,8 +185,23 @@ const ownersList = computed(() => {
 })
 
 // ── Comisiones ──
-const { mutate: markCommissionPaid } = useVentasMarkCommissionPaid()
+const { mutate: markCommissionPaid, isPending: payingCommission } = useVentasMarkCommissionPaid()
 const pendingCommissionAction = ref<string | null>(null)
+/** Comisión a pagar: se pide fecha y cuenta de salida */
+const commissionToPay = ref<SaleProcessCommission | null>(null)
+/** Lo que falta pagar: neto menos las cuotas ya pagadas */
+const commissionToPayPending = computed(() => {
+  const c = commissionToPay.value
+  if (!c) return 0
+  const paid = (c.paymentParts ?? []).filter((p) => p.status === 'PAID').reduce((sum, p) => sum + p.amount, 0)
+  return Math.max(0, Math.round(((c.netPayable ?? c.amount) - paid) * 100) / 100)
+})
+const payoutOpen = computed({
+  get: () => !!commissionToPay.value,
+  set: (v: boolean) => {
+    if (!v) commissionToPay.value = null
+  },
+})
 
 const commissionsList = computed((): SaleProcessCommission[] => {
   const d = detail.value
@@ -204,12 +220,17 @@ const commissionTotals = computed(() => {
   return [...totals.entries()].map(([currency, amount]) => ({ currency, amount }))
 })
 
-function markCommission(commissionId: string) {
+function markCommission(payment: { paidAt: string; accountId: string }) {
+  const commissionId = commissionToPay.value?.id
+  if (!commissionId) return
   pendingCommissionAction.value = `mark:${commissionId}`
   markCommissionPaid(
-    { id: commissionId },
+    { id: commissionId, ...payment },
     {
-      onSuccess: () => void refetchDetail(),
+      onSuccess: () => {
+        commissionToPay.value = null
+        void refetchDetail()
+      },
       onSettled: () => {
         pendingCommissionAction.value = null
       },
@@ -572,7 +593,7 @@ const goList = () => router.push({ name: 'ventas-procesos' })
                     size="sm"
                     icon="lucide:circle-check"
                     :loading="pendingCommissionAction === `mark:${c.id}`"
-                    @click="markCommission(c.id)"
+                    @click="commissionToPay = c"
                   >
                     Marcar pagada
                   </BaseButton>
@@ -762,6 +783,7 @@ const goList = () => router.push({ name: 'ventas-procesos' })
         :model-value="!!editingCommission"
         :commission="editingCommission"
         :base-price="commissionBasePrice"
+        :sale-currency="propertyCurrency"
         @update:model-value="(v: boolean) => !v && (editingCommission = null)"
         @saved="() => refetchDetail()"
       />
@@ -817,5 +839,13 @@ const goList = () => router.push({ name: 'ventas-procesos' })
         </template>
       </BaseModal>
     </div>
+    <CommissionPayoutModal
+      v-model="payoutOpen"
+      :title="commissionToPay ? `Pagar comisión de ${commissionToPay.agent.fullName}` : 'Pagar comisión'"
+      :amount="commissionToPayPending"
+      :currency="commissionToPay?.currency ?? 'PEN'"
+      :loading="payingCommission"
+      @confirm="markCommission"
+    />
   </div>
 </template>

@@ -21,4 +21,10 @@ export const propiedadesRoutes: RouteRecordRaw[] = [
     component: () => import('../views/EditarPropiedadView.vue'),
     meta: { title: 'Editar Propiedad' },
   },
+  {
+    path: ':id/historial-alquileres',
+    name: 'alquileres-propiedades-historial',
+    component: () => import('../views/HistorialAlquileresPropiedadView.vue'),
+    meta: { title: 'Historial de alquileres' },
+  },
 ]

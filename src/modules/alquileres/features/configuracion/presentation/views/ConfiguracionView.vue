@@ -1,20 +1,32 @@
 <script setup lang="ts">
 import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
-const { canWrite } = useApplicationAccess('alquileres')
+const { canWrite, canAdmin } = useApplicationAccess('alquileres')
 
 import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
 import BaseAlert from '@shared/presentation/components/ui/BaseAlert.vue'
 import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import BaseTabs from '@shared/presentation/components/ui/BaseTabs.vue'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import CompanyAccountsSection from '@modules/company-accounts/presentation/components/CompanyAccountsSection.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
 import ConfigToggleRow from '@shared/presentation/components/ui/ConfigToggleRow.vue'
 import { useAlertConfig } from '../composables/useAlertConfig'
 const APPLICATION_SLUG = 'alquileres'
 
-const activeTab = ref<'alertas' | 'notificaciones'>('alertas')
+type ConfigTab = 'alertas' | 'notificaciones' | 'cuentas'
+const route = useRoute()
+const router = useRouter()
+/** Pestaña en la URL (?tab=cuentas) para enlazar desde el registro de pagos */
+const activeTab = computed<ConfigTab>({
+  get: () => {
+    const tab = route.query.tab
+    return tab === 'notificaciones' || tab === 'cuentas' ? tab : 'alertas'
+  },
+  set: (tab) => void router.replace({ query: { ...route.query, tab } }),
+})
 
 const {
   data: config,
@@ -61,6 +73,7 @@ async function handleSave() {
 const tabs = [
   { id: 'alertas', label: 'Alertas', icon: 'lucide:bell' },
   { id: 'notificaciones', label: 'Notificaciones', icon: 'lucide:mail' },
+  { id: 'cuentas', label: 'Cuentas de la empresa', icon: 'lucide:landmark' },
 ] as const
 </script>
 
@@ -80,8 +93,16 @@ const tabs = [
     <!-- Tabs -->
     <BaseTabs v-model="activeTab" :tabs="tabs" />
 
+    <CompanyAccountsSection
+      v-if="activeTab === 'cuentas'"
+      application-slug="alquileres"
+      :can-write="canWrite"
+      :can-admin="canAdmin"
+      description="Cuentas bancarias, billeteras (Yape, Plin…) y caja donde ingresan las comisiones de alquiler. Al registrar el cobro de una comisión se elige la cuenta; las inactivas dejan de ofrecerse, pero los cobros ya registrados las conservan."
+    />
+
     <!-- Loading -->
-    <LoadingState v-if="isLoading" text="Cargando configuración..." />
+    <LoadingState v-else-if="isLoading" text="Cargando configuración..." />
 
     <template v-else>
       <!-- ===== TAB ALERTAS ===== -->

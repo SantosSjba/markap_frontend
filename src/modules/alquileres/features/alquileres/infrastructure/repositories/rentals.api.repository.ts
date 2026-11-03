@@ -31,6 +31,9 @@ function appendCommissionFields(form: FormData, data: RentalCommissionFields) {
   if (data.commissionPaidDate !== undefined) {
     form.append('commissionPaidDate', data.commissionPaidDate ?? '')
   }
+  if (data.commissionAccountId !== undefined) {
+    form.append('commissionAccountId', data.commissionAccountId ?? '')
+  }
 }
 
 export const rentalsApiRepository: RentalsRepository = {
@@ -82,6 +85,7 @@ export const rentalsApiRepository: RentalsRepository = {
     searchParams.set('limit', String(params.limit ?? 10))
     if (params.search) searchParams.set('search', params.search)
     if (params.status) searchParams.set('status', params.status)
+    if (params.propertyId) searchParams.set('propertyId', params.propertyId)
     return apiClient
       .get<ListRentalsResponse>(`/rentals?${searchParams.toString()}`)
       .then((r) => mapListRentalsResponse(r.data))

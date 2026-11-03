@@ -1,5 +1,6 @@
 import type {
   VentasAgentPerformanceRow,
+  VentasCommissionsReport,
   VentasConversionReport,
   VentasFinancialFlowReport,
   VentasSalesByPeriodRow,
@@ -22,5 +23,6 @@ export interface VentasReportesRepository {
     startDate?: string
     endDate?: string
   }) => Promise<VentasFinancialFlowReport>
+  commissions: (params: { startDate?: string; endDate?: string }) => Promise<VentasCommissionsReport>
   summary: <K extends VentasSummaryKind>(kind: K, params: VentasSummaryParams) => Promise<VentasSummaryByKind[K]>
 }

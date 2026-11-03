@@ -7,6 +7,7 @@ import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
 import Badge from '@shared/presentation/components/ui/Badge.vue'
 import Avatar from '@shared/presentation/components/ui/Avatar.vue'
 import FormInput from '@shared/presentation/components/forms/FormInput.vue'
+import CompanyAccountSelect from '@modules/company-accounts/presentation/components/CompanyAccountSelect.vue'
 import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
 import { formatCurrency, formatShortDate, toCalendarDateString } from '@shared/utils/formatters'
 import { DEDUCTIBLE_LABELS } from '../../../ventas-sales/domain/commission-draft'
@@ -55,12 +56,16 @@ const payable = computed(() => !!c.value && canWrite.value && canPayCommission(c
 type PayTarget = { kind: 'all' } | { kind: 'part'; id: string; label: string; amount: number }
 const payTarget = ref<PayTarget | null>(null)
 const payDate = ref(toCalendarDateString())
+const payAccountId = ref<string | null>(null)
+const payError = ref('')
 watch(open, (v) => {
   if (v) payTarget.value = null
 })
 function startPay(target: PayTarget) {
   payTarget.value = target
   payDate.value = toCalendarDateString()
+  payAccountId.value = null
+  payError.value = ''
 }
 const payAmount = computed(() => {
   const t = payTarget.value
@@ -80,10 +85,13 @@ const { mutate: markPartPaid, isPending: payingPart } = useVentasMarkCommissionP
 function confirmPay() {
   const t = payTarget.value
   if (!t || !c.value) return
+  const accountId = payAccountId.value
+  if (!accountId) return void (payError.value = 'Selecciona la cuenta desde la que se pagó.')
+  payError.value = ''
   const paidAt = payDate.value || null
   const done = { onSuccess: () => (payTarget.value = null) }
-  if (t.kind === 'part') markPartPaid({ partId: t.id, paidAt }, done)
-  else markPaid({ id: c.value.id, paidAt }, done)
+  if (t.kind === 'part') markPartPaid({ partId: t.id, paidAt, accountId }, done)
+  else markPaid({ id: c.value.id, paidAt, accountId }, done)
 }
 
 function goProcess() {
@@ -194,7 +202,10 @@ function goProcess() {
             <div class="min-w-0 flex-1">
               <p class="text-gray-800 dark:text-white/90">{{ part.label || `Cuota ${part.partNumber}` }}</p>
               <p class="text-theme-xs text-gray-400 dark:text-gray-500">
-                <template v-if="part.status === 'PAID'">Pagada {{ part.paidAt ? `el ${formatShortDate(part.paidAt)}` : '' }}</template>
+                <template v-if="part.status === 'PAID'">
+                  Pagada {{ part.paidAt ? `el ${formatShortDate(part.paidAt)}` : '' }}
+                  <template v-if="part.paidFromAccount"> · desde {{ part.paidFromAccount.label }}</template>
+                </template>
                 <template v-else-if="part.dueDate">Vence {{ formatShortDate(part.dueDate) }}</template>
                 <template v-else>Pendiente</template>
               </p>
@@ -213,6 +224,7 @@ function goProcess() {
       </div>
       <p v-else-if="c.status === 'PAID' && c.paidAt" class="flex items-center gap-2 text-sm text-success-600 dark:text-success-500">
         <AppIcon icon="lucide:circle-check" :size="16" />Pagada el {{ formatShortDate(c.paidAt) }}
+        <template v-if="c.paidFromAccount"> · desde {{ c.paidFromAccount.label }}</template>
       </p>
 
       <!-- Confirmación de pago -->
@@ -224,8 +236,12 @@ function goProcess() {
           {{ payTarget.kind === 'part' ? `Registrar pago de ${payTarget.label}` : 'Registrar pago de todo lo pendiente' }}:
           <span class="tabular-nums">{{ money(payAmount) }}</span>
         </p>
-        <div class="mt-3 flex flex-wrap items-end gap-3">
-          <FormInput v-model="payDate" type="date" label="Fecha de pago" class="w-full sm:w-48" />
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+          <FormInput v-model="payDate" type="date" label="Fecha de pago" />
+          <CompanyAccountSelect v-model="payAccountId" application-slug="ventas" :currency="currency" label="Cuenta desde la que se pagó" />
+        </div>
+        <p v-if="payError" class="mt-2 text-sm text-error-500 dark:text-error-400">{{ payError }}</p>
+        <div class="mt-3 flex flex-wrap justify-end gap-3">
           <div class="flex gap-2">
             <BaseButton variant="outline" size="sm" @click="payTarget = null">Cancelar</BaseButton>
             <BaseButton variant="primary" size="sm" icon="lucide:circle-check" :loading="payingAll || payingPart" @click="confirmPay">
@@ -257,6 +273,7 @@ function goProcess() {
     v-model="editOpen"
     :commission="c ? { ...c, calculationType: c.calculationType ?? 'PERCENT' } : null"
     :base-price="basePrice"
+    :sale-currency="baseCurrency"
     @saved="open = false"
   />
 </template>

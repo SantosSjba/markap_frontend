@@ -266,6 +266,14 @@
     "redirect": null
   },
   {
+    "path": "/alquileres/propiedades/:id/historial-alquileres",
+    "name": "alquileres-propiedades-historial",
+    "meta": {
+      "title": "Historial de alquileres"
+    },
+    "redirect": null
+  },
+  {
     "path": "/alquileres/propiedades/nueva",
     "name": "alquileres-propiedades-nueva",
     "meta": {

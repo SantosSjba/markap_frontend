@@ -6,6 +6,8 @@ export interface RentalCommissionFields {
   commissionStatus?: RentalCommissionStatus
   commissionDueDate?: string | null
   commissionPaidDate?: string | null
+  /** Cuenta de la empresa donde ingresó (obligatoria al marcarla como pagada) */
+  commissionAccountId?: string | null
 }
 
 export interface RentalTenantRef {
@@ -46,6 +48,7 @@ export interface RentalCreated {
   commissionStatus: RentalCommissionStatus
   commissionDueDate: string | null
   commissionPaidDate: string | null
+  commissionAccountId?: string | null
 }
 
 export interface RentalListItem {
@@ -73,6 +76,8 @@ export interface ListRentalsParams {
   limit?: number
   search?: string
   status?: 'ACTIVE' | 'EXPIRED' | 'CANCELLED'
+  /** Historial de contratos de un inmueble */
+  propertyId?: string
 }
 
 export interface ListRentalsResponse {
@@ -116,6 +121,7 @@ export interface RentalDetail {
   commissionStatus: RentalCommissionStatus
   commissionDueDate: string | null
   commissionPaidDate: string | null
+  commissionAccountId?: string | null
   code: string
   property: {
     id: string

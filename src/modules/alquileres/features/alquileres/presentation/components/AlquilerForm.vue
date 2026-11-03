@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CompanyAccountSelect from '@modules/company-accounts/presentation/components/CompanyAccountSelect.vue'
 import { computed, ref, watch } from 'vue'
 import * as yup from 'yup'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
@@ -63,6 +64,7 @@ type RentalFormValues = {
   commissionStatus: 'PENDING' | 'PAID'
   commissionDueDate: string
   commissionPaidDate: string
+  commissionAccountId: string | null
 }
 
 const isEditing = computed(() => !!props.initial)
@@ -113,6 +115,21 @@ const schema = yup.object({
         return this.parent.commissionStatus !== 'PAID' || !!value
       },
     ),
+  // Las pagadas antes de existir las cuentas pueden conservarse sin ella
+  commissionAccountId: yup
+    .string()
+    .nullable()
+    .test(
+      'paid-needs-account',
+      'Seleccione la cuenta de la empresa donde ingresó la comisión',
+      function (value) {
+        return (
+          this.parent.commissionStatus !== 'PAID' ||
+          props.initial?.commissionStatus === 'PAID' ||
+          !!value
+        )
+      },
+    ),
 })
 
 const { values, handleSubmit, errors, defineComponentBinds, setFieldValue, resetForm } =
@@ -134,6 +151,7 @@ const { values, handleSubmit, errors, defineComponentBinds, setFieldValue, reset
       commissionStatus: 'PENDING',
       commissionDueDate: '',
       commissionPaidDate: '',
+      commissionAccountId: null,
     },
   })
 
@@ -255,6 +273,7 @@ watch(
         commissionStatus: r.commissionStatus ?? 'PENDING',
         commissionDueDate: r.commissionDueDate ? toCalendarDateString(r.commissionDueDate) : '',
         commissionPaidDate: r.commissionPaidDate ? toCalendarDateString(r.commissionPaidDate) : '',
+        commissionAccountId: r.commissionAccountId ?? null,
       },
     })
     const ids = r.tenants?.length ? r.tenants.map((t) => t.id) : r.tenant?.id ? [r.tenant.id] : []
@@ -338,6 +357,7 @@ const onSubmit = handleSubmit(
       commissionStatus: v.commissionStatus,
       commissionDueDate: v.commissionDueDate || null,
       commissionPaidDate: v.commissionStatus === 'PAID' ? v.commissionPaidDate || null : null,
+      commissionAccountId: v.commissionStatus === 'PAID' ? v.commissionAccountId || null : null,
     })
   },
   // Con errores en el resto del formulario, mostrar también los de inquilinos
@@ -511,6 +531,17 @@ const onSubmit = handleSubmit(
             hint="Define el mes del ingreso en los reportes"
             :error="errors.commissionPaidDate"
             required
+          />
+          <CompanyAccountSelect
+            v-if="values.commissionStatus === 'PAID'"
+            :model-value="values.commissionAccountId"
+            application-slug="alquileres"
+            :currency="values.currency"
+            label="Cuenta donde ingresó"
+            :error="errors.commissionAccountId"
+            :required="initial?.commissionStatus !== 'PAID'"
+            class="md:col-span-2"
+            @update:model-value="setFieldValue('commissionAccountId', $event)"
           />
         </div>
       </FormSectionCard>

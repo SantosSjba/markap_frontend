@@ -28,6 +28,7 @@ export const rentalKeys = {
       sk(params.limit ?? 10),
       sk(params.search ?? ''),
       sk(params.status ?? ''),
+      sk(params.propertyId ?? ''),
     ] as const,
   stats: (slug?: string) => [...rentalKeys.all, 'stats', slug ?? ALQUILERES_APP_SLUG] as const,
   detail: (id: string) => [...rentalKeys.all, 'detail', id] as const,
