@@ -3,16 +3,15 @@ import ArquitecturaLayout from '../views/ArquitecturaLayout.vue'
 import SectionLayout from '@app/layouts/SectionLayout.vue'
 import { ARQUITECTURA_BASE_PATH } from '../../config/routes.constants'
 import { arquitecturaClientesRoutes } from '../../features/clientes/presentation/router/index'
-import { arquitecturaConfiguracionRoutes } from '../../features/configuracion/presentation/router/index'
+import { arquitecturaEquipoRoutes } from '../../features/equipo/presentation/router/index'
 import { arquitecturaProyectosRoutes } from '../../features/proyectos/presentation/router/index'
-import { arquitecturaPresupuestosRoutes } from '../../features/presupuestos/presentation/router/index'
-import { arquitecturaDocumentosRoutes } from '../../features/documentos/presentation/router/index'
-import { arquitecturaEjecucionRoutes } from '../../features/ejecucion/presentation/router/index'
 import {
   arquitecturaMaterialesCatalogoRoutes,
   arquitecturaMaterialesProveedoresRoutes,
 } from '../../features/materiales/presentation/router/index'
+import { arquitecturaDocumentosRoutes } from '../../features/documentos/presentation/router/index'
 import { arquitecturaReportesRoutes } from '../../features/reportes/presentation/router/index'
+import { arquitecturaConfiguracionRoutes } from '../../features/configuracion/presentation/router/index'
 export const arquitecturaRoutes: RouteRecordRaw[] = [
   {
     path: ARQUITECTURA_BASE_PATH,
@@ -44,29 +43,25 @@ export const arquitecturaRoutes: RouteRecordRaw[] = [
         children: arquitecturaClientesRoutes,
       },
       {
+        path: 'equipo',
+        component: SectionLayout,
+        meta: { title: 'Equipo' },
+        children: arquitecturaEquipoRoutes,
+      },
+      {
         path: 'presupuestos',
-        component: SectionLayout,
-        meta: { title: 'Presupuestos' },
-        children: arquitecturaPresupuestosRoutes,
+        redirect: { path: `${ARQUITECTURA_BASE_PATH}/proyectos`, query: { status: 'QUOTE' } },
       },
       {
-        path: 'cronograma',
-        name: 'arquitectura-cronograma',
-        component: () =>
-          import('../../features/cronograma/presentation/views/ArquitecturaCronogramaView.vue'),
-        meta: { title: 'Cronograma' },
+        path: 'presupuestos/nuevo',
+        redirect: { path: `${ARQUITECTURA_BASE_PATH}/proyectos`, query: { status: 'QUOTE' } },
       },
       {
-        path: 'documentos',
-        component: SectionLayout,
-        meta: { title: 'Documentos' },
-        children: [
-          {
-            path: '',
-            redirect: { name: 'arquitectura-documentos-contratos' },
-          },
-          ...arquitecturaDocumentosRoutes,
-        ],
+        path: 'presupuestos/:projectId',
+        redirect: (to) => ({
+          path: `${ARQUITECTURA_BASE_PATH}/proyectos/${String(to.params.projectId)}`,
+          query: { tab: 'presupuesto' },
+        }),
       },
       {
         path: 'materiales',
@@ -93,21 +88,48 @@ export const arquitecturaRoutes: RouteRecordRaw[] = [
       },
       {
         path: 'ejecucion',
-        component: SectionLayout,
-        meta: { title: 'Ejecución' },
-        children: arquitecturaEjecucionRoutes,
+        redirect: { path: `${ARQUITECTURA_BASE_PATH}/proyectos`, query: { status: 'IN_PROGRESS' } },
+      },
+      {
+        path: 'ejecucion/:projectId',
+        redirect: (to) => ({
+          path: `${ARQUITECTURA_BASE_PATH}/proyectos/${String(to.params.projectId)}`,
+          query: { tab: 'ejecucion' },
+        }),
+      },
+      {
+        path: 'finanzas',
+        redirect: `${ARQUITECTURA_BASE_PATH}/proyectos`,
+      },
+      {
+        path: 'finanzas/:projectId',
+        redirect: (to) => ({
+          path: `${ARQUITECTURA_BASE_PATH}/proyectos/${String(to.params.projectId)}`,
+          query: { tab: 'liquidacion' },
+        }),
+      },
+      {
+        path: 'cronograma',
+        name: 'arquitectura-cronograma',
+        component: () =>
+          import('../../features/cronograma/presentation/views/ArquitecturaCronogramaView.vue'),
+        meta: { title: 'Cronograma' },
+      },
+      {
+        path: 'calendario',
+        redirect: { name: 'arquitectura-cronograma' },
       },
       {
         path: 'reportes',
         component: SectionLayout,
         meta: { title: 'Reportes' },
-        children: [
-          {
-            path: '',
-            redirect: { name: 'arquitectura-reportes' },
-          },
-          ...arquitecturaReportesRoutes,
-        ],
+        children: arquitecturaReportesRoutes,
+      },
+      {
+        path: 'documentos',
+        component: SectionLayout,
+        meta: { title: 'Documentos' },
+        children: arquitecturaDocumentosRoutes,
       },
       {
         path: 'configuracion',

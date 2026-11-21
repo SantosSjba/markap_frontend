@@ -14,6 +14,7 @@ function fallbackLifecycleOptions(): StageOption[] {
   }))
 }
 
+/** Opciones de estado según configuración del módulo (ciclo de 5 etapas). */
 export function useArquitecturaProjectStageOptions(options?: { includeCancelled?: boolean }) {
   const includeCancelled = options?.includeCancelled ?? false
   const { data: boot, isLoading } = useArquitecturaConfigBootstrap()

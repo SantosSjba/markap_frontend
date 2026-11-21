@@ -2,6 +2,7 @@ import { apiClient } from '@shared/infrastructure/http/api-client'
 import { ARQUITECTURA_APP_SLUG } from '../../../config/app.constants'
 import type { ArquitecturaMaterialSuppliersRepository } from '../domain/repositories/materialSuppliers.repository'
 import type {
+  ArquitecturaSupplierStats,
   CreateArquitecturaMaterialSupplierPayload,
   ArquitecturaSupplierDetail,
   LinkSupplierCatalogPayload,
@@ -71,5 +72,10 @@ export const arquitecturaMaterialSuppliersApiRepository: ArquitecturaMaterialSup
       .post<ArquitecturaSupplierDetail>(`${BASE}/${supplierId}/purchases`, payload, {
         params: { applicationSlug: ARQUITECTURA_APP_SLUG },
       })
+      .then((r) => r.data),
+
+  getStats: () =>
+    apiClient
+      .get<ArquitecturaSupplierStats>(`${BASE}/stats`, { params: { applicationSlug: ARQUITECTURA_APP_SLUG } })
       .then((r) => r.data),
 }

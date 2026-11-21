@@ -2,6 +2,7 @@ import { apiClient } from '@shared/infrastructure/http/api-client'
 import { ARQUITECTURA_APP_SLUG } from '../../../config/app.constants'
 import type { ArquitecturaCatalogMaterialsRepository } from '../domain/repositories/catalogMaterials.repository'
 import type {
+  ArquitecturaCatalogMaterialStats,
   CreateArquitecturaCatalogMaterialPayload,
   ArquitecturaCatalogMaterialDetail,
   ListArquitecturaCatalogMaterialsParams,
@@ -21,6 +22,7 @@ export const arquitecturaCatalogMaterialsApiRepository: ArquitecturaCatalogMater
     searchParams.set('page', String(params.page ?? 1))
     searchParams.set('limit', String(params.limit ?? 20))
     if (params.search) searchParams.set('search', params.search)
+    if (params.stock) searchParams.set('stock', params.stock)
     if (params.category) searchParams.set('category', params.category)
     return apiClient
       .get<ListArquitecturaCatalogMaterialsResponse>(`${BASE}?${searchParams.toString()}`)
@@ -73,4 +75,9 @@ export const arquitecturaCatalogMaterialsApiRepository: ArquitecturaCatalogMater
       })
       .then((r) => r.data)
   },
+
+  getStats: () =>
+    apiClient
+      .get<ArquitecturaCatalogMaterialStats>(`${BASE}/stats`, { params: { applicationSlug: ARQUITECTURA_APP_SLUG } })
+      .then((r) => r.data),
 }

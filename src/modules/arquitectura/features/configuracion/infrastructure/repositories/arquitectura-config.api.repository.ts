@@ -30,11 +30,4 @@ export const arquitecturaConfigApiRepository: ArquitecturaConfigRepository = {
         },
       )
       .then((r) => r.data),
-
-  patchArquitecturaProjectNumbering: (body: { prefix?: string; lastNumber?: number }) =>
-    apiClient
-      .patch<
-        ArquitecturaConfigBootstrap['numbering']
-      >(`/arquitectura-config/numbering/arquitectura-project?${qs({ ...scope })}`, body)
-      .then((r) => r.data),
 }

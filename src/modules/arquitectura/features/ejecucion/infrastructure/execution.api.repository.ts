@@ -5,12 +5,15 @@ import type {
   CreateExecutionActualCostPayload,
   CreateExecutionEvidencePayload,
   CreateExecutionIncidentPayload,
+  CreateExecutionMilestonePayload,
   CreateExecutionTaskPayload,
   ArquitecturaExecutionEvidenceDto,
   ArquitecturaExecutionIncidentDto,
+  ArquitecturaExecutionMilestoneDto,
   ArquitecturaExecutionOverviewDto,
   ArquitecturaExecutionTaskDto,
   UpdateExecutionIncidentPayload,
+  UpdateExecutionMilestonePayload,
   UpdateExecutionTaskPayload,
   UploadExecutionEvidencePayload,
 } from '../domain/execution.types'
@@ -48,11 +51,7 @@ export const arquitecturaExecutionApiRepository: ArquitecturaExecutionRepository
 
   createEvidence: (projectId: string, payload: CreateExecutionEvidencePayload) =>
     apiClient
-      .post<ArquitecturaExecutionEvidenceDto>(
-        `${BASE}/projects/${projectId}/evidences`,
-        payload,
-        q(),
-      )
+      .post<ArquitecturaExecutionEvidenceDto>(`${BASE}/projects/${projectId}/evidences`, payload, q())
       .then((r) => r.data),
 
   uploadEvidence: (projectId: string, payload: UploadExecutionEvidencePayload) => {
@@ -63,14 +62,10 @@ export const arquitecturaExecutionApiRepository: ArquitecturaExecutionRepository
     fd.append('capturedAt', payload.capturedAt)
     if (payload.taskId) fd.append('taskId', payload.taskId)
     return apiClient
-      .post<ArquitecturaExecutionEvidenceDto>(
-        `${BASE}/projects/${projectId}/evidences/upload`,
-        fd,
-        {
-          ...q(),
-          headers: { 'Content-Type': 'multipart/form-data' },
-        },
-      )
+      .post<ArquitecturaExecutionEvidenceDto>(`${BASE}/projects/${projectId}/evidences/upload`, fd, {
+        ...q(),
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
       .then((r) => r.data)
   },
 
@@ -81,11 +76,7 @@ export const arquitecturaExecutionApiRepository: ArquitecturaExecutionRepository
 
   createIncident: (projectId: string, payload: CreateExecutionIncidentPayload) =>
     apiClient
-      .post<ArquitecturaExecutionIncidentDto>(
-        `${BASE}/projects/${projectId}/incidents`,
-        payload,
-        q(),
-      )
+      .post<ArquitecturaExecutionIncidentDto>(`${BASE}/projects/${projectId}/incidents`, payload, q())
       .then((r) => r.data),
 
   updateIncident: (
@@ -107,6 +98,29 @@ export const arquitecturaExecutionApiRepository: ArquitecturaExecutionRepository
   deleteActualCost: (projectId: string, costId: string) =>
     apiClient
       .delete(`${BASE}/projects/${projectId}/actual-costs/${costId}`, q())
+      .then(() => undefined),
+
+  createMilestone: (projectId: string, payload: CreateExecutionMilestonePayload) =>
+    apiClient
+      .post<ArquitecturaExecutionMilestoneDto>(`${BASE}/projects/${projectId}/milestones`, payload, q())
+      .then((r) => r.data),
+
+  updateMilestone: (
+    projectId: string,
+    milestoneId: string,
+    payload: UpdateExecutionMilestonePayload,
+  ) =>
+    apiClient
+      .patch<ArquitecturaExecutionMilestoneDto>(
+        `${BASE}/projects/${projectId}/milestones/${milestoneId}`,
+        payload,
+        q(),
+      )
+      .then((r) => r.data),
+
+  deleteMilestone: (projectId: string, milestoneId: string) =>
+    apiClient
+      .delete(`${BASE}/projects/${projectId}/milestones/${milestoneId}`, q())
       .then(() => undefined),
 
   getDownloadUrl: (archivoId: string) =>

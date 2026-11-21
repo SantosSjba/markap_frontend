@@ -1,4 +1,4 @@
-import { arquitecturaReportesRepositoryKey as interiorReportesRepositoryKey } from '../../application/ports/reportes.port'
+import { arquitecturaReportesRepositoryKey } from '../../application/ports/reportes.port'
 import { useService } from '@shared/presentation/di/services'
 import { useQuery, type QueryClient } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
@@ -22,7 +22,7 @@ export function useArquitecturaReportsDashboard(
   params: Ref<ArquitecturaReportesRangeParams>,
   options?: ArquitecturaReportesHookOptions,
 ) {
-  const interiorReportesRepository = useService(interiorReportesRepositoryKey)
+  const arquitecturaReportesRepository = useService(arquitecturaReportesRepositoryKey)
   const q = useQuery({
     queryKey: computed(() =>
       arquitecturaReportesKeys.dashboard({
@@ -31,7 +31,7 @@ export function useArquitecturaReportsDashboard(
       }),
     ),
     queryFn: () =>
-      interiorReportesRepository.getDashboard({
+      arquitecturaReportesRepository.getDashboard({
         startDate: params.value.startDate,
         endDate: params.value.endDate,
       }),
@@ -40,7 +40,7 @@ export function useArquitecturaReportsDashboard(
   })
   if (options?.toastOnLoadError !== false) {
     useQueryErrorToast(q.error, 'No se pudieron cargar los reportes', {
-      burstGroup: 'interior-reportes',
+      burstGroup: 'arquitectura-reportes',
     })
   }
   return q

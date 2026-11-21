@@ -28,6 +28,8 @@ import { arquitecturaConfigRepositoryKey as arquitecturaConfiguracionKey } from 
 import { arquitecturaConfigApiRepository as arquitecturaConfiguracionAdapter } from '@modules/arquitectura/features/configuracion/infrastructure/repositories/arquitectura-config.api.repository'
 import { arquitecturaCalendarRepositoryKey as arquitecturaCronogramaKey } from '@modules/arquitectura/features/cronograma/application/ports/calendar.port'
 import { arquitecturaCalendarApiRepository as arquitecturaCronogramaAdapter } from '@modules/arquitectura/features/cronograma/infrastructure/calendar.api.repository'
+import { arquitecturaTeamRepositoryKey as arquitecturaEquipoKey } from '@modules/arquitectura/features/equipo/application/ports/team.port'
+import { arquitecturaTeamApiRepository as arquitecturaEquipoAdapter } from '@modules/arquitectura/features/equipo/infrastructure/repositories/team.api.repository'
 import { arquitecturaDocumentsRepositoryKey as arquitecturaDocumentosKey } from '@modules/arquitectura/features/documentos/application/ports/documents.port'
 import { arquitecturaDocumentsApiRepository as arquitecturaDocumentosAdapter } from '@modules/arquitectura/features/documentos/infrastructure/documents.api.repository'
 import { arquitecturaExecutionRepositoryKey as arquitecturaEjecucionKey } from '@modules/arquitectura/features/ejecucion/application/ports/execution.port'
@@ -38,8 +40,6 @@ import { arquitecturaCatalogMaterialsRepositoryKey as arquitecturaMaterialesKey 
 import { arquitecturaCatalogMaterialsApiRepository as arquitecturaMaterialesAdapter } from '@modules/arquitectura/features/materiales/infrastructure/catalog-materials.api.repository'
 import { arquitecturaMaterialSuppliersRepositoryKey as arquitecturaMaterialesmaterialSuppliersKey } from '@modules/arquitectura/features/materiales/application/ports/material-suppliers.port'
 import { arquitecturaMaterialSuppliersApiRepository as arquitecturaMaterialesmaterialSuppliersAdapter } from '@modules/arquitectura/features/materiales/infrastructure/material-suppliers.api.repository'
-import { arquitecturaBudgetsRepositoryKey as arquitecturaPresupuestosKey } from '@modules/arquitectura/features/presupuestos/application/ports/budgets.port'
-import { arquitecturaBudgetsApiRepository as arquitecturaPresupuestosAdapter } from '@modules/arquitectura/features/presupuestos/infrastructure/budgets.api.repository'
 import { projectBudgetRepositoryKey as arquitecturaProyectoPresupuestoKey } from '@modules/arquitectura/features/proyecto-presupuesto/application/ports/project-budget.port'
 import { projectBudgetApiRepository as arquitecturaProyectoPresupuestoAdapter } from '@modules/arquitectura/features/proyecto-presupuesto/infrastructure/project-budget.api.repository'
 import { arquitecturaProjectsRepositoryKey as arquitecturaProyectosKey } from '@modules/arquitectura/features/proyectos/application/ports/projects.port'
@@ -165,6 +165,7 @@ export function installRepositories(app: App): void {
   provideService(app, arquitecturaConfiguracionKey, arquitecturaConfiguracionAdapter)
   provideService(app, arquitecturaCronogramaKey, arquitecturaCronogramaAdapter)
   provideService(app, arquitecturaDocumentosKey, arquitecturaDocumentosAdapter)
+  provideService(app, arquitecturaEquipoKey, arquitecturaEquipoAdapter)
   provideService(app, arquitecturaEjecucionKey, arquitecturaEjecucionAdapter)
   provideService(app, arquitecturaFinanzasKey, arquitecturaFinanzasAdapter)
   provideService(app, arquitecturaMaterialesKey, arquitecturaMaterialesAdapter)
@@ -173,7 +174,6 @@ export function installRepositories(app: App): void {
     arquitecturaMaterialesmaterialSuppliersKey,
     arquitecturaMaterialesmaterialSuppliersAdapter,
   )
-  provideService(app, arquitecturaPresupuestosKey, arquitecturaPresupuestosAdapter)
   provideService(app, arquitecturaProyectoPresupuestoKey, arquitecturaProyectoPresupuestoAdapter)
   provideService(app, arquitecturaProyectosKey, arquitecturaProyectosAdapter)
   provideService(app, arquitecturaReportesKey, arquitecturaReportesAdapter)

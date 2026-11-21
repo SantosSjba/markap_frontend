@@ -1,4 +1,5 @@
 import { arquitecturaCatalogMaterialsRepositoryKey as repoKey } from '../../application/ports/catalog-materials.port'
+import { fetchAllPages } from '@shared/utils/fetchAllPages'
 import { useService } from '@shared/presentation/di/services'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, unref, type Ref } from 'vue'
@@ -16,16 +17,21 @@ export const arquitecturaCatalogMaterialsKeys = {
   list: (p: ListArquitecturaCatalogMaterialsParams) =>
     [...arquitecturaCatalogMaterialsKeys.all, 'list', p] as const,
   detail: (id: string) => [...arquitecturaCatalogMaterialsKeys.all, 'detail', id] as const,
+  stats: () => [...arquitecturaCatalogMaterialsKeys.all, 'stats'] as const,
 }
 
-export function useArquitecturaCatalogMaterialsList(
-  params: Ref<ListArquitecturaCatalogMaterialsParams>,
-) {
+export function useArquitecturaCatalogMaterialsList(params: Ref<ListArquitecturaCatalogMaterialsParams>) {
   const repo = useService(repoKey)
   return useQuery({
     queryKey: computed(() => arquitecturaCatalogMaterialsKeys.list(params.value)),
     queryFn: () => repo.getList(params.value),
   })
+}
+
+/** Indicadores del catálogo y categorías para el filtro */
+export function useArquitecturaCatalogMaterialStats() {
+  const repo = useService(repoKey)
+  return useQuery({ queryKey: arquitecturaCatalogMaterialsKeys.stats(), queryFn: () => repo.getStats() })
 }
 
 export function useArquitecturaCatalogMaterialDetail(id: Ref<string> | string) {
@@ -56,8 +62,7 @@ export function useUpdateArquitecturaCatalogMaterial(id: Ref<string> | string) {
   const repo = useService(repoKey)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (payload: UpdateArquitecturaCatalogMaterialPayload) =>
-      repo.update(unref(id), payload),
+    mutationFn: (payload: UpdateArquitecturaCatalogMaterialPayload) => repo.update(unref(id), payload),
     onSuccess: async () => {
       await invalidateModuleQueries(qc, 'arquitectura')
       void markapAlert.toast.success('Material guardado')
@@ -98,5 +103,15 @@ export function useUploadArquitecturaCatalogAsset() {
     onError: (err) => {
       void markapAlert.toast.error('No se pudo subir el archivo', getApiErrorMessage(err))
     },
+  })
+}
+
+/** Opciones completas del catálogo; evita truncar la selección a la primera página. */
+export function useArquitecturaCatalogMaterialsOptions(enabled: Ref<boolean>) {
+  const repo = useService(repoKey)
+  return useQuery({
+    queryKey: [...arquitecturaCatalogMaterialsKeys.all, 'options'],
+    queryFn: () => fetchAllPages((page, limit) => repo.getList({ page, limit })),
+    enabled,
   })
 }

@@ -1,8 +1,12 @@
 import { apiClient } from '@shared/infrastructure/http/api-client'
 import { ARQUITECTURA_APP_SLUG } from '../../../config/app.constants'
 import type {
+  CreateArquitecturaProjectActivityPayload,
   CreateArquitecturaProjectPayload,
+  ArquitecturaClientPaymentDto,
+  ArquitecturaClientProjectsSummary,
   ArquitecturaProjectDetail,
+  ArquitecturaProjectStats,
   ListArquitecturaProjectsParams,
   ListArquitecturaProjectsResponse,
   UpdateArquitecturaProjectPayload,
@@ -20,6 +24,8 @@ export const arquitecturaProjectsApiRepository: ArquitecturaProjectsRepository =
     if (params.status) searchParams.set('status', params.status)
     if (params.inProgressOnly) searchParams.set('inProgressOnly', 'true')
     if (params.clientId) searchParams.set('clientId', params.clientId)
+    if (params.projectType) searchParams.set('projectType', params.projectType)
+    if (params.agentId) searchParams.set('agentId', params.agentId)
     return apiClient
       .get<ListArquitecturaProjectsResponse>(`${BASE}?${searchParams.toString()}`)
       .then((r) => r.data)
@@ -43,6 +49,41 @@ export const arquitecturaProjectsApiRepository: ArquitecturaProjectsRepository =
   update: (id: string, payload: UpdateArquitecturaProjectPayload) =>
     apiClient
       .patch<ArquitecturaProjectDetail>(`${BASE}/${id}`, payload, {
+        params: { applicationSlug: ARQUITECTURA_APP_SLUG },
+      })
+      .then((r) => r.data),
+
+  getStats: () =>
+    apiClient
+      .get<ArquitecturaProjectStats>(`${BASE}/stats`, {
+        params: { applicationSlug: ARQUITECTURA_APP_SLUG },
+      })
+      .then((r) => r.data),
+
+  getClientsSummary: (clientIds) =>
+    apiClient
+      .get<ArquitecturaClientProjectsSummary[]>(`${BASE}/clients/summary`, {
+        params: { applicationSlug: ARQUITECTURA_APP_SLUG, clientIds: clientIds.join(',') },
+      })
+      .then((r) => r.data),
+
+  getClientPayments: (clientId) =>
+    apiClient
+      .get<ArquitecturaClientPaymentDto[]>(`${BASE}/clients/${clientId}/payments`, {
+        params: { applicationSlug: ARQUITECTURA_APP_SLUG },
+      })
+      .then((r) => r.data),
+
+  createActivity: (projectId: string, payload: CreateArquitecturaProjectActivityPayload) =>
+    apiClient
+      .post(`${BASE}/${encodeURIComponent(projectId)}/activities`, payload, {
+        params: { applicationSlug: ARQUITECTURA_APP_SLUG },
+      })
+      .then((r) => r.data),
+
+  deleteActivity: (projectId: string, activityId: string) =>
+    apiClient
+      .delete(`${BASE}/${encodeURIComponent(projectId)}/activities/${encodeURIComponent(activityId)}`, {
         params: { applicationSlug: ARQUITECTURA_APP_SLUG },
       })
       .then((r) => r.data),

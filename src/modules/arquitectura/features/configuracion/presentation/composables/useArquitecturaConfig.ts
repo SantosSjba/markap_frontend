@@ -36,17 +36,3 @@ export function useArquitecturaSaveProjectStages() {
     onError: (e) => void markapAlert.toast.error('No se pudo guardar', getApiErrorMessage(e)),
   })
 }
-
-export function useArquitecturaSaveArquitecturaProjectNumbering() {
-  const arquitecturaConfigRepository = useService(arquitecturaConfigRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { prefix?: string; lastNumber?: number }) =>
-      arquitecturaConfigRepository.patchArquitecturaProjectNumbering(body),
-    onSuccess: async () => {
-      await invalidateArquitecturaConfigCache(qc)
-      void markapAlert.toast.success('Numeración actualizada')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo guardar', getApiErrorMessage(e)),
-  })
-}

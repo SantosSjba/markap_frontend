@@ -17,7 +17,7 @@ const applicationInfo = computed(() =>
         icon: application.value.icon,
         color: application.value.color,
       }
-    : { name: 'HITO Arquitectura', slug: 'arquitectura', icon: 'building', color: '#2DBE7E' },
+    : { name: 'Carolina Zavala Arquitectura', slug: 'arquitectura', icon: 'palette', color: '#E5533D' },
 )
 </script>
 

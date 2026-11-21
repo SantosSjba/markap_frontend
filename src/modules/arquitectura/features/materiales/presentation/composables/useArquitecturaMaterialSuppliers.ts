@@ -1,4 +1,5 @@
 import { arquitecturaMaterialSuppliersRepositoryKey as repoKey } from '../../application/ports/material-suppliers.port'
+import { fetchAllPages } from '@shared/utils/fetchAllPages'
 import { useService } from '@shared/presentation/di/services'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, unref, type Ref } from 'vue'
@@ -18,16 +19,21 @@ export const arquitecturaMaterialSuppliersKeys = {
   list: (p: ListArquitecturaMaterialSuppliersParams) =>
     [...arquitecturaMaterialSuppliersKeys.all, 'list', p] as const,
   detail: (id: string) => [...arquitecturaMaterialSuppliersKeys.all, 'detail', id] as const,
+  stats: () => [...arquitecturaMaterialSuppliersKeys.all, 'stats'] as const,
 }
 
-export function useArquitecturaMaterialSuppliersList(
-  params: Ref<ListArquitecturaMaterialSuppliersParams>,
-) {
+export function useArquitecturaMaterialSuppliersList(params: Ref<ListArquitecturaMaterialSuppliersParams>) {
   const repo = useService(repoKey)
   return useQuery({
     queryKey: computed(() => arquitecturaMaterialSuppliersKeys.list(params.value)),
     queryFn: () => repo.getList(params.value),
   })
+}
+
+/** Indicadores de proveedores (con materiales, con proyectos, compras del mes) */
+export function useArquitecturaMaterialSupplierStats() {
+  const repo = useService(repoKey)
+  return useQuery({ queryKey: arquitecturaMaterialSuppliersKeys.stats(), queryFn: () => repo.getStats() })
 }
 
 export function useArquitecturaMaterialSupplierDetail(id: Ref<string> | string) {
@@ -58,8 +64,7 @@ export function useUpdateArquitecturaMaterialSupplier(id: Ref<string> | string) 
   const repo = useService(repoKey)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (payload: UpdateArquitecturaMaterialSupplierPayload) =>
-      repo.update(unref(id), payload),
+    mutationFn: (payload: UpdateArquitecturaMaterialSupplierPayload) => repo.update(unref(id), payload),
     onSuccess: async () => {
       await invalidateModuleQueries(qc, 'arquitectura')
       void markapAlert.toast.success('Proveedor guardado')
@@ -130,4 +135,11 @@ export function useRecordArquitecturaMaterialPurchase(supplierId: Ref<string> | 
       void markapAlert.toast.error('No se pudo registrar la compra', getApiErrorMessage(err))
     },
   })
+}
+
+/** Directorio completo para asignar proveedores sin limitarlo a la primera página. */
+export function useArquitecturaMaterialSupplierOptions() {
+  const repo = useService(repoKey)
+  return useQuery({ queryKey: [...arquitecturaMaterialSuppliersKeys.all, 'options'],
+    queryFn: () => fetchAllPages((page, limit) => repo.getList({ page, limit })) })
 }

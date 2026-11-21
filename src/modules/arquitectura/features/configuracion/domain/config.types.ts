@@ -9,11 +9,4 @@ export interface ArquitecturaProjectStageDTO {
 
 export interface ArquitecturaConfigBootstrap {
   projectStages: ArquitecturaProjectStageDTO[]
-  numbering: {
-    arquitecturaProject: {
-      prefix: string
-      lastNumber: number
-      nextPreview: string
-    }
-  }
 }

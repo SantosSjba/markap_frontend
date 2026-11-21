@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
 const { canWrite } = useApplicationAccess('arquitectura')
 
@@ -40,20 +40,9 @@ import {
   COST_CATEGORY_FIN_LABELS,
   formatSol,
 } from '../labels'
-const props = withDefaults(
-  defineProps<{
-    /** Cuando se incrusta en el detalle de proyecto */
-    projectId?: string
-    embedded?: boolean
-  }>(),
-  { embedded: false },
-)
-
 const route = useRoute()
 const router = useRouter()
-const projectId = computed(
-  () => props.projectId ?? String(route.params.id ?? route.params.projectId ?? ''),
-)
+const projectId = computed(() => String(route.params.projectId ?? ''))
 
 const activeTab = ref('resumen')
 const tabs = [
@@ -80,7 +69,7 @@ const createPay = useCreateFinancePayment(projectId)
 const updatePay = useUpdateFinancePayment(projectId)
 const deletePay = useDeleteFinancePayment(projectId)
 
-const goHub = () => router.push(`${ARQUITECTURA_BASE_PATH}/proyectos`)
+const goHub = () => router.push(`${ARQUITECTURA_BASE_PATH}/finanzas`)
 const goProject = () => {
   const id = projectId.value
   if (id) router.push(`${ARQUITECTURA_BASE_PATH}/proyectos/${id}`)
@@ -372,11 +361,8 @@ function cuotaLabel(scheduleId: string | null): string {
 </script>
 
 <template>
-  <div
-    :class="embedded ? 'space-y-6' : 'px-3 space-y-6'"
-  >
+  <div class="space-y-6">
     <PageHeader
-      v-if="!embedded"
       :title="ov?.projectName ?? '…'"
       eyebrow="Finanzas"
       back

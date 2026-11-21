@@ -14,8 +14,8 @@ import type {
 } from '../../domain/document.types'
 export const arquitecturaDocumentKeys = {
   all: ['arquitectura-documents', ARQUITECTURA_APP_SLUG] as const,
-  list: (p: ListArquitecturaDocumentsParams) =>
-    [...arquitecturaDocumentKeys.all, 'list', p] as const,
+  list: (p: ListArquitecturaDocumentsParams) => [...arquitecturaDocumentKeys.all, 'list', p] as const,
+  stats: (projectId?: string) => [...arquitecturaDocumentKeys.all, 'stats', projectId ?? 'all'] as const,
 }
 
 export function useArquitecturaDocumentsList(params: Ref<ListArquitecturaDocumentsParams>) {
@@ -23,6 +23,15 @@ export function useArquitecturaDocumentsList(params: Ref<ListArquitecturaDocumen
   return useQuery({
     queryKey: computed(() => arquitecturaDocumentKeys.list(params.value)),
     queryFn: () => repo.list(params.value),
+  })
+}
+
+/** Cantidad por tipo (pestañas), de todo el módulo o de un proyecto */
+export function useArquitecturaDocumentStats(projectId: Ref<string | undefined>) {
+  const repo = useService(repoKey)
+  return useQuery({
+    queryKey: computed(() => arquitecturaDocumentKeys.stats(projectId.value)),
+    queryFn: () => repo.stats(projectId.value),
   })
 }
 

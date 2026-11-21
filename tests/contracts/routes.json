@@ -324,6 +324,14 @@
     "redirect": null
   },
   {
+    "path": "/arquitectura/calendario",
+    "name": "",
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-cronograma"
+    }
+  },
+  {
     "path": "/arquitectura/clientes",
     "name": "",
     "meta": {
@@ -390,14 +398,14 @@
   {
     "path": "/arquitectura/documentos",
     "name": "",
-    "meta": {},
-    "redirect": {
-      "name": "arquitectura-documentos-contratos"
-    }
+    "meta": {
+      "title": "Documentos"
+    },
+    "redirect": null
   },
   {
     "path": "/arquitectura/documentos",
-    "name": "",
+    "name": "arquitectura-documentos",
     "meta": {
       "title": "Documentos"
     },
@@ -406,80 +414,129 @@
   {
     "path": "/arquitectura/documentos/actas",
     "name": "arquitectura-documentos-actas",
-    "meta": {
-      "title": "Actas",
-      "docType": "ACTA"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-documentos",
+      "query": {
+        "type": "ACTA"
+      }
+    }
   },
   {
     "path": "/arquitectura/documentos/contratos",
     "name": "arquitectura-documentos-contratos",
-    "meta": {
-      "title": "Contratos",
-      "docType": "CONTRATO"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-documentos",
+      "query": {
+        "type": "CONTRATO"
+      }
+    }
   },
   {
     "path": "/arquitectura/documentos/facturas",
     "name": "arquitectura-documentos-facturas",
-    "meta": {
-      "title": "Facturas",
-      "docType": "FACTURA"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-documentos",
+      "query": {
+        "type": "FACTURA"
+      }
+    }
   },
   {
     "path": "/arquitectura/documentos/memoria-descriptiva",
     "name": "arquitectura-documentos-memoria-descriptiva",
-    "meta": {
-      "title": "Memoria descriptiva",
-      "docType": "MEMORIA_DESCRIPTIVA"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-documentos",
+      "query": {
+        "type": "MEMORIA_DESCRIPTIVA"
+      }
+    }
   },
   {
     "path": "/arquitectura/documentos/planos",
     "name": "arquitectura-documentos-planos",
-    "meta": {
-      "title": "Planos",
-      "docType": "PLANO"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-documentos",
+      "query": {
+        "type": "PLANO"
+      }
+    }
   },
   {
     "path": "/arquitectura/documentos/renders",
     "name": "arquitectura-documentos-renders",
-    "meta": {
-      "title": "Renders",
-      "docType": "RENDER"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-documentos",
+      "query": {
+        "type": "RENDER"
+      }
+    }
   },
   {
     "path": "/arquitectura/ejecucion",
     "name": "",
-    "meta": {
-      "title": "Ejecución"
-    },
-    "redirect": null
-  },
-  {
-    "path": "/arquitectura/ejecucion",
-    "name": "arquitectura-ejecucion",
-    "meta": {
-      "title": "Ejecución de obra"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "path": "/arquitectura/proyectos",
+      "query": {
+        "status": "IN_PROGRESS"
+      }
+    }
   },
   {
     "path": "/arquitectura/ejecucion/:projectId",
-    "name": "arquitectura-ejecucion-tablero",
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({\n          path: `${__vite_ssr_import_2__.ARQUITECTURA_BASE_PATH}/proyectos/${String(to.params.projectId)}`,\n          query: { tab: \"ejecucion\" }\n        })"
+  },
+  {
+    "path": "/arquitectura/equipo",
+    "name": "",
     "meta": {
-      "title": "Tablero de ejecución"
+      "title": "Equipo"
     },
     "redirect": null
+  },
+  {
+    "path": "/arquitectura/equipo",
+    "name": "arquitectura-equipo",
+    "meta": {
+      "title": "Equipo"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/arquitectura/equipo/:id/editar",
+    "name": "arquitectura-equipo-editar",
+    "meta": {
+      "title": "Editar integrante"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/arquitectura/equipo/nuevo",
+    "name": "arquitectura-equipo-nuevo",
+    "meta": {
+      "title": "Nuevo integrante"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/arquitectura/finanzas",
+    "name": "",
+    "meta": {},
+    "redirect": "/arquitectura/proyectos"
+  },
+  {
+    "path": "/arquitectura/finanzas/:projectId",
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({\n          path: `${__vite_ssr_import_2__.ARQUITECTURA_BASE_PATH}/proyectos/${String(to.params.projectId)}`,\n          query: { tab: \"liquidacion\" }\n        })"
   },
   {
     "path": "/arquitectura/materiales",
@@ -522,6 +579,14 @@
     "redirect": null
   },
   {
+    "path": "/arquitectura/materiales/catalogo/:id/editar",
+    "name": "arquitectura-materiales-catalogo-editar",
+    "meta": {
+      "title": "Editar material"
+    },
+    "redirect": null
+  },
+  {
     "path": "/arquitectura/materiales/catalogo/nuevo",
     "name": "arquitectura-materiales-catalogo-nuevo",
     "meta": {
@@ -554,6 +619,14 @@
     "redirect": null
   },
   {
+    "path": "/arquitectura/materiales/proveedores/:id/editar",
+    "name": "arquitectura-materiales-proveedores-editar",
+    "meta": {
+      "title": "Editar proveedor"
+    },
+    "redirect": null
+  },
+  {
     "path": "/arquitectura/materiales/proveedores/nuevo",
     "name": "arquitectura-materiales-proveedores-nuevo",
     "meta": {
@@ -572,26 +645,30 @@
   {
     "path": "/arquitectura/presupuestos",
     "name": "",
-    "meta": {
-      "title": "Presupuestos"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "path": "/arquitectura/proyectos",
+      "query": {
+        "status": "QUOTE"
+      }
+    }
   },
   {
-    "path": "/arquitectura/presupuestos",
-    "name": "arquitectura-presupuestos",
-    "meta": {
-      "title": "Listado de presupuestos"
-    },
-    "redirect": null
+    "path": "/arquitectura/presupuestos/:projectId",
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({\n          path: `${__vite_ssr_import_2__.ARQUITECTURA_BASE_PATH}/proyectos/${String(to.params.projectId)}`,\n          query: { tab: \"presupuesto\" }\n        })"
   },
   {
     "path": "/arquitectura/presupuestos/nuevo",
-    "name": "arquitectura-presupuestos-nuevo",
-    "meta": {
-      "title": "Nuevo presupuesto"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": {
+      "path": "/arquitectura/proyectos",
+      "query": {
+        "status": "QUOTE"
+      }
+    }
   },
   {
     "path": "/arquitectura/proyectos",
@@ -605,8 +682,7 @@
     "path": "/arquitectura/proyectos",
     "name": "arquitectura-proyectos",
     "meta": {
-      "title": "Listado de proyectos",
-      "inProgressOnly": false
+      "title": "Listado de proyectos"
     },
     "redirect": null
   },
@@ -629,11 +705,13 @@
   {
     "path": "/arquitectura/proyectos/en-ejecucion",
     "name": "arquitectura-proyectos-en-ejecucion",
-    "meta": {
-      "title": "En ejecución",
-      "inProgressOnly": true
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": {
+      "name": "arquitectura-proyectos",
+      "query": {
+        "status": "IN_PROGRESS"
+      }
+    }
   },
   {
     "path": "/arquitectura/proyectos/nuevo",
@@ -642,14 +720,6 @@
       "title": "Nuevo proyecto"
     },
     "redirect": null
-  },
-  {
-    "path": "/arquitectura/reportes",
-    "name": "",
-    "meta": {},
-    "redirect": {
-      "name": "arquitectura-reportes"
-    }
   },
   {
     "path": "/arquitectura/reportes",

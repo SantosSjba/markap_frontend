@@ -13,6 +13,12 @@ export const arquitecturaMaterialesCatalogoRoutes: RouteRecordRaw[] = [
     meta: { title: 'Nuevo material' },
   },
   {
+    path: ':id/editar',
+    name: 'arquitectura-materiales-catalogo-editar',
+    component: () => import('../views/ArquitecturaMaterialCatalogoEditarView.vue'),
+    meta: { title: 'Editar material' },
+  },
+  {
     path: ':id',
     name: 'arquitectura-materiales-catalogo-detalle',
     component: () => import('../views/ArquitecturaMaterialCatalogoDetalleView.vue'),
@@ -32,6 +38,12 @@ export const arquitecturaMaterialesProveedoresRoutes: RouteRecordRaw[] = [
     name: 'arquitectura-materiales-proveedores-nuevo',
     component: () => import('../views/ArquitecturaProveedorNuevoView.vue'),
     meta: { title: 'Nuevo proveedor' },
+  },
+  {
+    path: ':id/editar',
+    name: 'arquitectura-materiales-proveedores-editar',
+    component: () => import('../views/ArquitecturaProveedorEditarView.vue'),
+    meta: { title: 'Editar proveedor' },
   },
   {
     path: ':id',

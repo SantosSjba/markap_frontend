@@ -4,8 +4,4 @@ export interface ArquitecturaConfigRepository {
   replaceProjectStages: (
     stages: ArquitecturaProjectStageDTO[],
   ) => Promise<ArquitecturaProjectStageDTO[]>
-  patchArquitecturaProjectNumbering: (body: {
-    prefix?: string
-    lastNumber?: number
-  }) => Promise<ArquitecturaConfigBootstrap['numbering']>
 }

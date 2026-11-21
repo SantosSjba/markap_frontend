@@ -17,9 +17,7 @@ export interface ArquitecturaClientsRepository {
   getDistricts: (provinceId?: string) => Promise<District[]>
   getList: (params: ListClientsParams) => Promise<ListClientsResponse>
   getStats: (applicationSlug?: string) => Promise<ClientStats>
-  create: (
-    data: CreateArquitecturaClientPayload,
-  ) => Promise<{ id: string } & Record<string, unknown>>
+  create: (data: CreateArquitecturaClientPayload) => Promise<{ id: string } & Record<string, unknown>>
   getById: (id: string) => Promise<ClientDetail>
   update: (id: string, data: UpdateArquitecturaClientPayload) => Promise<unknown>
   delete: (id: string) => Promise<{ message: string }>

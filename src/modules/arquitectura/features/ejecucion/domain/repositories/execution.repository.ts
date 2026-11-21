@@ -2,12 +2,15 @@ import type {
   CreateExecutionActualCostPayload,
   CreateExecutionEvidencePayload,
   CreateExecutionIncidentPayload,
+  CreateExecutionMilestonePayload,
   CreateExecutionTaskPayload,
   ArquitecturaExecutionEvidenceDto,
   ArquitecturaExecutionIncidentDto,
+  ArquitecturaExecutionMilestoneDto,
   ArquitecturaExecutionOverviewDto,
   ArquitecturaExecutionTaskDto,
   UpdateExecutionIncidentPayload,
+  UpdateExecutionMilestonePayload,
   UpdateExecutionTaskPayload,
   UploadExecutionEvidencePayload,
 } from '../execution.types'
@@ -43,6 +46,16 @@ export interface ArquitecturaExecutionRepository {
     payload: UpdateExecutionIncidentPayload,
   ): Promise<ArquitecturaExecutionIncidentDto>
   createActualCost(projectId: string, payload: CreateExecutionActualCostPayload): Promise<unknown>
+  createMilestone(
+    projectId: string,
+    payload: CreateExecutionMilestonePayload,
+  ): Promise<ArquitecturaExecutionMilestoneDto>
+  updateMilestone(
+    projectId: string,
+    milestoneId: string,
+    payload: UpdateExecutionMilestonePayload,
+  ): Promise<ArquitecturaExecutionMilestoneDto>
+  deleteMilestone(projectId: string, milestoneId: string): Promise<void>
   deleteActualCost(projectId: string, costId: string): Promise<void>
   getDownloadUrl(archivoId: string): Promise<string>
 }

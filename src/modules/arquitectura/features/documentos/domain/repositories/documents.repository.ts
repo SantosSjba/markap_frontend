@@ -1,4 +1,5 @@
 import type {
+  ArquitecturaDocumentStats,
   CreateArquitecturaDocumentPayload,
   ArquitecturaDocumentRow,
   ListArquitecturaDocumentsParams,
@@ -13,4 +14,5 @@ export interface ArquitecturaDocumentsRepository {
   update(id: string, payload: UpdateArquitecturaDocumentPayload): Promise<ArquitecturaDocumentRow>
   delete(id: string): Promise<void>
   getDownloadUrl(archivoId: string): Promise<string>
+  stats(projectId?: string): Promise<ArquitecturaDocumentStats>
 }

@@ -1,4 +1,5 @@
 import type {
+  ArquitecturaSupplierStats,
   CreateArquitecturaMaterialSupplierPayload,
   ArquitecturaSupplierDetail,
   LinkSupplierCatalogPayload,
@@ -18,6 +19,7 @@ export interface ArquitecturaMaterialSuppliersRepository {
     payload: UpdateArquitecturaMaterialSupplierPayload,
   ): Promise<ArquitecturaSupplierDetail>
   delete(id: string): Promise<void>
+  getStats(): Promise<ArquitecturaSupplierStats>
   unlinkCatalogLink(linkId: string): Promise<void>
   linkCatalogMaterial(
     supplierId: string,

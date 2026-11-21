@@ -1,8 +1,8 @@
 export const PHASE_LABELS: Record<string, string> = {
   DESIGN: 'Diseño',
   PURCHASES: 'Compras',
-  PRODUCTION: 'Producción',
-  INSTALLATION: 'Instalación',
+  PRODUCTION: 'Construcción',
+  INSTALLATION: 'Acabados',
 }
 
 export const KANBAN_LABELS: Record<string, string> = {
@@ -35,9 +35,4 @@ export const COST_CATEGORY_LABELS: Record<string, string> = {
   MATERIAL: 'Materiales',
   EXPENSE: 'Gastos',
   TRANSPORT: 'Transporte',
-}
-
-export function formatSol(amount: number | null | undefined): string {
-  if (amount == null || Number.isNaN(amount)) return '—'
-  return `S/ ${Number(amount).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }

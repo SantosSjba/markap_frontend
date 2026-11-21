@@ -4,7 +4,7 @@ export const arquitecturaProyectosRoutes: RouteRecordRaw[] = [
     path: '',
     name: 'arquitectura-proyectos',
     component: () => import('../views/ArquitecturaProyectosListView.vue'),
-    meta: { title: 'Listado de proyectos', inProgressOnly: false },
+    meta: { title: 'Listado de proyectos' },
   },
   {
     path: 'nuevo',
@@ -13,10 +13,10 @@ export const arquitecturaProyectosRoutes: RouteRecordRaw[] = [
     meta: { title: 'Nuevo proyecto' },
   },
   {
+    // Antes era un ítem del menú; ahora es el listado filtrado por etapa
     path: 'en-ejecucion',
     name: 'arquitectura-proyectos-en-ejecucion',
-    component: () => import('../views/ArquitecturaProyectosListView.vue'),
-    meta: { title: 'En ejecución', inProgressOnly: true },
+    redirect: { name: 'arquitectura-proyectos', query: { status: 'IN_PROGRESS' } },
   },
   {
     path: ':id/editar',
