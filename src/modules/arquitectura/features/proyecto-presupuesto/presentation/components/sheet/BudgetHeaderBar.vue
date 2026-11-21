@@ -107,21 +107,23 @@ const fileActions = computed(() => [
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center gap-3">
-      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-        <span class="font-semibold text-gray-800 dark:text-white/90">{{ versionLabel }}</span>
-        <span v-if="saving" class="flex items-center gap-1 text-theme-xs text-brand-500">
+      <div class="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:flex-1 sm:basis-0 text-sm text-gray-500 dark:text-gray-400">
+        <span class="font-semibold whitespace-nowrap text-gray-800 dark:text-white/90">{{ versionLabel }}</span>
+        <span v-if="saving" class="flex items-center whitespace-nowrap gap-1 text-theme-xs text-brand-500">
           <AppIcon icon="lucide:loader-circle" :size="14" class="animate-spin" /> Guardando…
         </span>
-        <span v-else class="flex items-center gap-1 text-theme-xs">
+        <span v-else class="flex items-center gap-1 text-theme-xs whitespace-nowrap">
           <AppIcon icon="lucide:check" :size="14" /> Guardado
         </span>
       </div>
-      <BaseTabs
-        variant="segmented"
-        :model-value="h.marginMode"
-        :tabs="MARGIN_TABS"
-        @update:model-value="(v: BudgetMarginMode) => canWrite && emit('update', { marginMode: v })"
-      />
+      <div class="max-w-full overflow-x-auto">
+        <BaseTabs
+          variant="segmented"
+          :model-value="h.marginMode"
+          :tabs="MARGIN_TABS"
+          @update:model-value="(v: BudgetMarginMode) => canWrite && emit('update', { marginMode: v })"
+        />
+      </div>
       <BaseButton v-if="canWrite" variant="outline" size="sm" icon="lucide:book-open" @click="emit('catalog')">Desde catálogo</BaseButton>
       <BaseButton variant="outline" size="sm" icon="lucide:columns-3" @click="emit('columns')">Columnas</BaseButton>
       <ActionsDropdown :items="canWrite ? fileActions : fileActions.slice(1, 3)" />

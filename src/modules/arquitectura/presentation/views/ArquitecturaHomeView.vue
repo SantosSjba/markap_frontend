@@ -71,13 +71,7 @@ const reportLink = (tab: string) => ({
     <PageHeader
       title="Arquitectura"
       :subtitle="`Hola, ${auth.user?.firstName ?? 'Usuario'}. Este es el estado de tus proyectos.`"
-    >
-      <template #actions
-        ><BaseButton size="sm" variant="outline" :to="reportLink('proyectos')"
-          >Ver reportes</BaseButton
-        ></template
-      >
-    </PageHeader>
+    />
     <QuickActionsBar :actions="actions" />
     <LoadingState v-if="query.isLoading.value" />
     <BaseCard v-else-if="query.isError.value" class="block space-y-3">

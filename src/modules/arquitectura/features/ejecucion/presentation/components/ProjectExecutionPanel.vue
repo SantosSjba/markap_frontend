@@ -23,7 +23,7 @@ import ExecutionEvidences from './ExecutionEvidences.vue'
 import ExecutionIncidents from './ExecutionIncidents.vue'
 /**
  * ProjectExecutionPanel — pestaña Ejecución de la ficha: avance, tareas (tablero / lista / Gantt),
- * cronograma de hitos, evidencias e incidencias. Los costos reales se llevan en Compras;
+ * hitos, evidencias e incidencias. Los costos reales se llevan en Compras;
  * los registrados antes en Ejecución se muestran solo para consulta.
  */
 
@@ -38,7 +38,7 @@ const section = ref<'tareas' | 'cronograma' | 'evidencias' | 'incidencias' | 'co
 const openIncidents = computed(() => ov.value?.incidents.filter((i) => i.status !== 'CLOSED').length ?? 0)
 const sections = computed(() => [
   { id: 'tareas' as const, label: `Tareas · ${ov.value?.tasks.length ?? 0}`, icon: 'lucide:list-checks' },
-  { id: 'cronograma' as const, label: `Cronograma · ${ov.value?.milestones.length ?? 0}`, icon: 'lucide:flag' },
+  { id: 'cronograma' as const, label: `Hitos · ${ov.value?.milestones.length ?? 0}`, icon: 'lucide:flag' },
   { id: 'evidencias' as const, label: `Evidencias · ${ov.value?.evidences.length ?? 0}`, icon: 'lucide:camera' },
   { id: 'incidencias' as const, label: `Incidencias · ${openIncidents.value}`, icon: 'lucide:triangle-alert' },
   ...(ov.value?.actualCosts.length ? [{ id: 'costos' as const, label: 'Costos anteriores', icon: 'lucide:archive' }] : []),
@@ -60,7 +60,7 @@ const nextMilestone = computed(() => [...(ov.value?.milestones ?? [])].filter((m
 const HELP: HelpTooltipItem[] = [
   { icon: 'lucide:gauge', term: 'Avance', text: 'Porcentaje global de la obra. Se actualiza a mano; puede usar el sugerido según las tareas.' },
   { icon: 'lucide:list-checks', term: 'Tareas', text: 'Trabajo por hacer en cada fase (diseño, compras, construcción, acabados), en tablero, lista o Gantt.' },
-  { icon: 'lucide:flag', term: 'Cronograma', text: 'Hitos o entregas clave con fecha (licencia aprobada, vaciado de losa, entrega final). Aparecen en el Cronograma.' },
+  { icon: 'lucide:flag', term: 'Hitos', text: 'Hitos o entregas clave con fecha (licencia aprobada, vaciado de losa, entrega final). Aparecen en el Cronograma.' },
   { icon: 'lucide:camera', term: 'Evidencias', text: 'Fotos y documentos de obra, opcionalmente asociados a una tarea.' },
   { icon: 'lucide:triangle-alert', term: 'Incidencias', text: 'Problemas en obra con su severidad; se siguen hasta cerrarlos.' },
   { icon: 'lucide:shopping-cart', term: 'Costos', text: 'Los costos reales se registran por partida en Compras y contrataciones, no aquí.' },
@@ -97,7 +97,7 @@ async function removeCost(id: string, concept: string) {
   <div v-else class="space-y-6">
     <SectionIntro
       title="Ejecución de obra"
-      subtitle="Avance, tareas, cronograma de hitos, evidencias e incidencias del proyecto."
+      subtitle="Avance, tareas, hitos, evidencias e incidencias del proyecto."
       help-title="¿Qué se gestiona en Ejecución?"
       :help="HELP"
     >

@@ -37,6 +37,10 @@ export interface ArquitecturaProjectListItem {
   interventionLevel: string | null
   currency: string
   estimatedBudget: number | null
+  /** Total del presupuesto activo (hoja); null si el proyecto no tiene presupuesto con partidas */
+  budgetTotal: number | null
+  budgetCurrency: string | null
+  budgetVersion: number | null
   /** Suma de cobros al cliente en estado pagado */
   paidTotal: number
   startDate: string | null

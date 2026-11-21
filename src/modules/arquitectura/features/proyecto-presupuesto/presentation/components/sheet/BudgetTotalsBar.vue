@@ -22,7 +22,7 @@ const lines = computed(() => {
 
 <template>
   <div
-    class="sticky bottom-0 z-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-2xl border border-gray-200 bg-white/95 px-5 py-3 shadow-theme-md backdrop-blur dark:border-gray-800 dark:bg-gray-900/95"
+    class="z-10 flex sm:sticky sm:bottom-0 flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-2xl border border-gray-200 bg-white/95 px-5 py-3 shadow-theme-md backdrop-blur dark:border-gray-800 dark:bg-gray-900/95"
   >
     <dl class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       <div v-for="l in lines" :key="l.label">

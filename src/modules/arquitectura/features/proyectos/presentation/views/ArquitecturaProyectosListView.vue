@@ -144,8 +144,15 @@ const STATUS_BADGE: Record<ArquitecturaProjectStatus, 'neutral' | 'warning' | 'i
   FINISHED: 'success',
   CANCELLED: 'error',
 }
-const paidPct = (r: ArquitecturaProjectListItem) =>
-  r.estimatedBudget ? Math.min(100, Math.round((r.paidTotal / r.estimatedBudget) * 100)) : null
+/** Monto mostrado: total del presupuesto activo; si no hay hoja, el estimado del proyecto. */
+const shownBudget = (r: ArquitecturaProjectListItem) =>
+  r.budgetTotal != null
+    ? { amount: r.budgetTotal, currency: r.budgetCurrency ?? r.currency, caption: r.budgetVersion ? `presupuesto v${r.budgetVersion}` : 'presupuesto' }
+    : { amount: r.estimatedBudget, currency: r.currency, caption: 'estimado' }
+const paidPct = (r: ArquitecturaProjectListItem) => {
+  const amount = shownBudget(r).amount
+  return amount ? Math.min(100, Math.round((r.paidTotal / amount) * 100)) : null
+}
 const dateRange = (r: ArquitecturaProjectListItem) =>
   r.startDate || r.estimatedEndDate
     ? `${r.startDate ? formatShortDate(r.startDate) : '—'} – ${r.estimatedEndDate ? formatShortDate(r.estimatedEndDate) : '—'}`
@@ -244,7 +251,7 @@ const getActions = (r: ArquitecturaProjectListItem) => {
         class="col-span-2 sm:col-span-1"
         title="Cartera activa"
         :value="portfolio.main"
-        :subtitle="portfolio.rest || 'presupuesto estimado'"
+        :subtitle="portfolio.rest || 'presupuesto activo / estimado'"
         :loading="statsQuery.isPending.value"
       >
         <template #icon><AppIcon icon="lucide:banknote" :size="20" color="#ca8a04" /></template>
@@ -282,7 +289,11 @@ const getActions = (r: ArquitecturaProjectListItem) => {
                   <span class="block font-medium text-gray-800 hover:text-brand-500 dark:text-white/90 dark:hover:text-brand-400">
                     {{ asRow(row).name }}
                   </span>
-                  <span class="mt-0.5 block text-xs font-medium tracking-wide text-gray-500 dark:text-gray-400">{{ asRow(row).code }}</span>
+                  <span
+                    class="mt-0.5 block max-w-[16rem] font-mono text-xs break-words whitespace-normal text-gray-500 dark:text-gray-400"
+                    :title="asRow(row).code"
+                    >{{ asRow(row).code }}</span
+                  >
                   <span v-if="asRow(row).district" class="mt-0.5 flex items-center gap-1 text-xs text-gray-400 dark:text-gray-500">
                     <AppIcon icon="lucide:map-pin" :size="12" class="shrink-0" />
                     {{ asRow(row).district?.name }}
@@ -309,7 +320,10 @@ const getActions = (r: ArquitecturaProjectListItem) => {
             </td>
             <td class="px-4 py-3">
               <div class="flex flex-col gap-0.5 text-sm">
-                <span class="font-medium text-gray-800 dark:text-white/90">{{ formatMoney(asRow(row).estimatedBudget, asRow(row).currency) }}</span>
+                <span class="font-medium text-gray-800 dark:text-white/90">
+                  {{ formatMoney(shownBudget(asRow(row)).amount, shownBudget(asRow(row)).currency) }}
+                  <span class="text-xs font-normal text-gray-400 dark:text-gray-500">{{ shownBudget(asRow(row)).caption }}</span>
+                </span>
                 <span class="text-xs text-gray-500 dark:text-gray-400">
                   Cobrado {{ formatMoney(asRow(row).paidTotal, asRow(row).currency) }}<template v-if="paidPct(asRow(row)) !== null"> · {{ paidPct(asRow(row)) }}%</template>
                 </span>

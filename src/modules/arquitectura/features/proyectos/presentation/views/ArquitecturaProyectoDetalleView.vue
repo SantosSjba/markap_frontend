@@ -142,7 +142,7 @@ const goCalendar = () => router.push({ path: `${ARQUITECTURA_BASE_PATH}/cronogra
 
     <div v-else class="space-y-6">
       <!-- ── Cifras clave ── -->
-      <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatsCard compact title="Presupuesto" :value="formatMoney(budgetTotal, currency)" :subtitle="budgetSubtitle" :loading="budgetLoading">
           <template #icon><AppIcon icon="lucide:file-spreadsheet" :size="20" /></template>
         </StatsCard>

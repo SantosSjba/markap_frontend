@@ -20,7 +20,7 @@ import {
   useDeleteExecutionMilestone,
   useUpdateExecutionMilestone,
 } from '../composables/useArquitecturaExecution'
-/** ExecutionMilestones — cronograma de hitos: alta, edición, cumplir / reabrir y eliminar. */
+/** ExecutionMilestones — hitos: alta, edición, cumplir / reabrir y eliminar. */
 
 const props = defineProps<{ projectId: string; milestones: readonly ArquitecturaExecutionMilestoneDto[] }>()
 const today = toCalendarDateString()
@@ -81,7 +81,7 @@ const actionsFor = (m: ArquitecturaExecutionMilestoneDto) =>
       <p class="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
         {{ milestones.filter((m) => m.completedAt).length }} de {{ milestones.length }} hitos cumplidos · también aparecen en el Cronograma
         <HelpTooltip
-          title="Cronograma de hitos"
+          title="Hitos"
           text="Entregas clave con fecha planificada. Toque el círculo para marcarlo cumplido. Si pasa la fecha sin cumplirse aparece como «Atrasado». El avance del proyecto (hitos cumplidos) se muestra en la ficha."
           width="w-72"
         />

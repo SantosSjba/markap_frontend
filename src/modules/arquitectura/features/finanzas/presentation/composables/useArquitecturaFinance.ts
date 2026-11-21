@@ -86,7 +86,7 @@ export function useCreateFinancePayment(projectId: Ref<string> | string) {
       repo.createPayment(unref(projectId), payload),
     onSuccess: async () => {
       await invalidateFinance(qc, unref(projectId))
-      void markapAlert.toast.success('Pago registrado')
+      void markapAlert.toast.success('Cobro registrado')
     },
     onError: (err) =>
       void markapAlert.toast.error('No se pudo registrar el pago', getApiErrorMessage(err)),
@@ -106,7 +106,7 @@ export function useUpdateFinancePayment(projectId: Ref<string> | string) {
     }) => repo.updatePayment(unref(projectId), paymentId, payload),
     onSuccess: async () => {
       await invalidateFinance(qc, unref(projectId))
-      void markapAlert.toast.success('Pago actualizado')
+      void markapAlert.toast.success('Cobro actualizado')
     },
     onError: (err) =>
       void markapAlert.toast.error('No se pudo actualizar', getApiErrorMessage(err)),
@@ -120,7 +120,7 @@ export function useDeleteFinancePayment(projectId: Ref<string> | string) {
     mutationFn: (paymentId: string) => repo.deletePayment(unref(projectId), paymentId),
     onSuccess: async () => {
       await invalidateFinance(qc, unref(projectId))
-      void markapAlert.toast.success('Pago eliminado')
+      void markapAlert.toast.success('Cobro eliminado')
     },
     onError: (err) => void markapAlert.toast.error('No se pudo eliminar', getApiErrorMessage(err)),
   })
