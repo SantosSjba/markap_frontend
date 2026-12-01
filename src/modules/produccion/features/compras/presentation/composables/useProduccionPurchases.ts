@@ -5,6 +5,7 @@ import { computed, unref, type Ref } from 'vue'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { invalidateModuleQueries } from '@shared/utils/invalidateModuleQueries'
+import { fetchAllPages } from '@shared/utils/fetchAllPages'
 import { PRODUCCION_APP_SLUG } from '../../../../config/app.constants'
 import type {
   CreatePurchaseOrderPayload,
@@ -19,6 +20,16 @@ export const produccionPurchasesKeys = {
   supplier: (id: string) => [...produccionPurchasesKeys.all, 'supplier', id] as const,
   orders: (p: ListPurchaseOrdersParams) => [...produccionPurchasesKeys.all, 'orders', p] as const,
   order: (id: string) => [...produccionPurchasesKeys.all, 'order', id] as const,
+  orderStats: () => [...produccionPurchasesKeys.all, 'order-stats'] as const,
+}
+
+/** KPIs del listado de órdenes de compra (`/produccion-purchase-orders/stats`). */
+export function useProduccionPurchaseOrderStats() {
+  const produccionPurchasesApi = useService(produccionPurchasesRepositoryKey)
+  return useQuery({
+    queryKey: produccionPurchasesKeys.orderStats(),
+    queryFn: () => produccionPurchasesApi.getPurchaseOrderStats(),
+  })
 }
 
 export function useProduccionSuppliersList(params: Ref<ListSuppliersParams>) {
@@ -26,6 +37,22 @@ export function useProduccionSuppliersList(params: Ref<ListSuppliersParams>) {
   return useQuery({
     queryKey: computed(() => produccionPurchasesKeys.suppliers(params.value)),
     queryFn: () => produccionPurchasesApi.listSuppliers(params.value),
+  })
+}
+
+/** Todos los proveedores (página por página) para selectores; devuelve `{ data, total }`. */
+export function useProduccionAllSuppliers(params: Ref<Omit<ListSuppliersParams, 'page' | 'limit'>>) {
+  const produccionPurchasesApi = useService(produccionPurchasesRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => [...produccionPurchasesKeys.all, 'suppliers', 'all', params.value] as const),
+    queryFn: async () => {
+      const data = await fetchAllPages(
+        (page, limit) => produccionPurchasesApi.listSuppliers({ ...params.value, page, limit }),
+        100,
+      )
+      return { data, total: data.length }
+    },
+    staleTime: 30_000,
   })
 }
 
@@ -168,9 +195,12 @@ export function usePurchaseOrderMutations() {
   const receive = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: ReceivePurchaseOrderPayload }) =>
       produccionPurchasesApi.receivePurchaseOrder(id, payload),
-    onSuccess: async () => {
+    onSuccess: async (order) => {
       await invalidate()
       void markapAlert.toast.success('Recepción registrada')
+      if (order.warnings?.length) {
+        void markapAlert.toast.warning('Atención', order.warnings.join(' '))
+      }
     },
     onError: (err) => {
       void markapAlert.toast.error('Error en recepción', getApiErrorMessage(err))

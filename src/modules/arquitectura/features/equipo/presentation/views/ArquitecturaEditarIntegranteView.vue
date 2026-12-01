@@ -110,7 +110,7 @@ async function handleDelete() {
                 <BaseButton v-if="!showStatusConfirm" type="button" variant="secondary" size="sm" @click="showStatusConfirm = true">
                   {{ member.isActive ? 'Desactivar' : 'Reactivar' }}
                 </BaseButton>
-                <div v-else class="flex gap-2">
+                <div v-else class="flex gap-2 max-sm:[&>*]:flex-1">
                   <BaseButton
                     type="button"
                     :variant="member.isActive ? 'danger' : 'primary'"
@@ -138,7 +138,7 @@ async function handleDelete() {
                 <BaseButton v-if="!showDeleteConfirm" type="button" variant="danger" size="sm" @click="showDeleteConfirm = true">
                   Eliminar integrante
                 </BaseButton>
-                <div v-else class="flex gap-2">
+                <div v-else class="flex gap-2 max-sm:[&>*]:flex-1">
                   <BaseButton type="button" variant="danger" size="sm" :disabled="deleteMutation.isPending.value" @click="handleDelete">
                     Confirmar
                   </BaseButton>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import HelpTooltip from '../ui/HelpTooltip.vue'
 import { computed, useAttrs, useId } from 'vue'
 import type { AcceptableValue } from 'reka-ui'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { LoaderCircleIcon } from '../../icons/layout'
-import { fieldErrorClass, fieldLabelClass } from './field-classes'
+import { fieldErrorClass, fieldHintClass, fieldLabelClass } from './field-classes'
 /**
  * FormSelect — `Field` + `Select` de TailAdmin (Reka UI) con la API de opciones de Markap.
  * Una opción con valor '' se puede elegir y emite `null`, como el select nativo anterior.
@@ -20,7 +21,11 @@ interface Props {
   options: Option[]
   placeholder?: string
   label?: string
+  /** Ayuda breve junto a la etiqueta: ícono «?» que explica el campo (hover, foco o toque). */
+  help?: string
   error?: string
+  /** Texto corto bajo el campo (información dinámica, p. ej. «Bloqueada…»). */
+  hint?: string
   disabled?: boolean
   loading?: boolean
   required?: boolean
@@ -78,10 +83,13 @@ const handleChange = (value: AcceptableValue) => {
 
 <template>
   <div role="group" data-slot="field" :class="['flex w-full min-w-0 flex-col', size === 'default' ? 'gap-2' : 'gap-1']" v-bind="wrapperAttrs">
-    <label v-if="label" :for="selectId" :class="[fieldLabelClass, size !== 'default' && 'text-theme-xs text-gray-500 dark:text-gray-400']">
-      {{ label }}
-      <span v-if="required" class="text-error-500">*</span>
-    </label>
+    <div v-if="label" class="flex items-center gap-1.5">
+      <label :for="selectId" :class="[fieldLabelClass, size !== 'default' && 'text-theme-xs text-gray-500 dark:text-gray-400']">
+        {{ label }}
+        <span v-if="required" class="text-error-500">*</span>
+      </label>
+      <HelpTooltip v-if="help" :title="label" :text="help" :size="14" width="w-72" align="start" />
+    </div>
     <Select
       :model-value="selectValue"
       :disabled="disabled || loading"
@@ -94,7 +102,7 @@ const handleChange = (value: AcceptableValue) => {
         :size="size"
         :class="variant === 'cell' ? 'border-transparent bg-transparent shadow-none hover:border-gray-200 hover:bg-transparent dark:border-transparent dark:bg-transparent dark:hover:border-gray-700 dark:hover:bg-transparent' : undefined"
         :aria-invalid="error ? 'true' : undefined"
-        :aria-describedby="error ? messageId : undefined"
+        :aria-describedby="error || hint ? messageId : undefined"
       >
         <SelectValue :placeholder="placeholder" class="min-w-0" />
         <LoaderCircleIcon v-if="loading" class="ms-auto size-4 animate-spin text-brand-500" />
@@ -112,6 +120,9 @@ const handleChange = (value: AcceptableValue) => {
     </Select>
     <p v-if="error" :id="messageId" role="alert" :class="fieldErrorClass">
       {{ error }}
+    </p>
+    <p v-else-if="hint" :id="messageId" :class="fieldHintClass">
+      {{ hint }}
     </p>
   </div>
 </template>

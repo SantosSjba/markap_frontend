@@ -100,10 +100,11 @@ async function removeCost(id: string, concept: string) {
       subtitle="Avance, tareas, hitos, evidencias e incidencias del proyecto."
       help-title="¿Qué se gestiona en Ejecución?"
       :help="HELP"
+      class="max-sm:[&>div:last-child]:w-full"
     >
       <template #actions>
-        <BaseButton v-if="canWrite" variant="outline" size="sm" icon="lucide:sliders-horizontal" @click="openProgress">Actualizar avance</BaseButton>
-        <BaseButton variant="outline" size="sm" icon="lucide:calendar" @click="emit('openCalendar')">Ver en cronograma</BaseButton>
+        <BaseButton v-if="canWrite" variant="outline" size="sm" icon="lucide:sliders-horizontal" class="flex-1 sm:flex-none" @click="openProgress">Actualizar avance</BaseButton>
+        <BaseButton variant="outline" size="sm" icon="lucide:calendar" class="flex-1 sm:flex-none" @click="emit('openCalendar')">Ver en cronograma</BaseButton>
       </template>
     </SectionIntro>
 
@@ -144,7 +145,7 @@ async function removeCost(id: string, concept: string) {
       <div class="flex flex-wrap items-center gap-3 rounded-lg bg-blue-light-50 px-4 py-3 text-sm text-blue-light-700 dark:bg-blue-light-500/10 dark:text-blue-light-400">
         <AppIcon icon="lucide:info" :size="18" class="shrink-0" />
         <span class="flex-1">Los costos reales ahora se registran por partida en <strong>Compras</strong>. Estos se cargaron antes en Ejecución y no suman en la liquidación.</span>
-        <BaseButton variant="outline" size="sm" @click="emit('goTab', 'compras')">Ir a Compras</BaseButton>
+        <BaseButton variant="outline" size="sm" class="w-full sm:w-auto" @click="emit('goTab', 'compras')">Ir a Compras</BaseButton>
       </div>
       <ul class="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
         <li v-for="c in ov.actualCosts" :key="c.id" class="flex items-center gap-3 px-4 py-2.5 text-sm">
@@ -153,7 +154,7 @@ async function removeCost(id: string, concept: string) {
             <span class="block truncate text-gray-800 dark:text-white/90">{{ c.concept }}</span>
             <span class="block text-theme-xs text-gray-500 dark:text-gray-400">{{ COST_CATEGORY_LABELS[c.costCategory] ?? c.costCategory }}<template v-if="c.materialName"> · {{ c.materialName }}</template></span>
           </span>
-          <span class="tabular-nums font-medium text-gray-800 dark:text-white/90">{{ formatMoney(c.amount, 'PEN') }}</span>
+          <span class="whitespace-nowrap tabular-nums font-medium text-gray-800 dark:text-white/90">{{ formatMoney(c.amount, 'PEN') }}</span>
           <button v-if="canAdmin" type="button" class="text-gray-400 hover:text-error-500" aria-label="Eliminar costo" @click="removeCost(c.id, c.concept)"><AppIcon icon="lucide:trash-2" :size="16" /></button>
         </li>
       </ul>
@@ -161,7 +162,7 @@ async function removeCost(id: string, concept: string) {
 
     <BaseModal v-model="progressOpen" title="Avance de obra" size="sm">
       <div class="space-y-4">
-        <FormInput v-model="progressDraft" type="number" label="Avance global (%)" />
+        <FormInput v-model="progressDraft" type="number" label="Avance global (%)" help="Cuánto de la obra está terminado, de 0 a 100. Es el avance que se ve en la ficha y en el listado de proyectos." />
         <div v-if="taskStats.suggested != null" class="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-white/[0.03]">
           <span class="text-gray-600 dark:text-gray-300">Según tareas: <strong class="tabular-nums">{{ taskStats.suggested }}%</strong></span>
           <BaseButton variant="link" size="sm" @click="progressDraft = taskStats.suggested!">Usar</BaseButton>

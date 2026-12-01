@@ -1,3 +1,5 @@
+import type { LocationCustom } from '@shared/domain/ubigeo-other'
+
 export type ProduccionClientType = 'RESIDENTIAL' | 'CORPORATE'
 
 export interface DocumentType {
@@ -49,8 +51,12 @@ export interface CreateProduccionClientPayload {
     addressLine: string
     districtId: string
     reference?: string | null
+    locationCustom?: LocationCustom | null
   }
 }
+
+/** Payload que emite `ProduccionClienteForm` (alta y edición). */
+export type ProduccionClientFormPayload = Omit<CreateProduccionClientPayload, 'applicationSlug'>
 
 export interface ClientDetail {
   id: string
@@ -74,6 +80,7 @@ export interface ClientDetail {
     reference: string | null
     districtId: string
     district: District
+    locationCustom?: LocationCustom | null
   } | null
 }
 
@@ -93,6 +100,7 @@ export interface UpdateProduccionClientPayload {
     addressLine?: string
     districtId?: string
     reference?: string | null
+    locationCustom?: LocationCustom | null
   }
 }
 

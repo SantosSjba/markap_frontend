@@ -50,10 +50,18 @@ watch(
   },
 )
 const allItems = computed(() => props.budget.rows.filter((r) => r.kind === 'ITEM'))
+const PURCHASES_VIEW_ICONS: Record<PurchasesView, string> = {
+  all: 'lucide:list',
+  noCost: 'lucide:circle-dashed',
+  noSupplier: 'lucide:user-x',
+  balance: 'lucide:hand-coins',
+  purchased: 'lucide:package-check',
+}
 const viewTabs = computed(() =>
   (Object.keys(PURCHASES_VIEWS) as PurchasesView[]).map((id) => ({
     id,
     label: `${PURCHASES_VIEWS[id].label} (${allItems.value.filter(PURCHASES_VIEWS[id].test).length})`,
+    icon: PURCHASES_VIEW_ICONS[id],
   })),
 )
 
@@ -267,21 +275,22 @@ const td = 'border-b border-gray-100 px-3 py-2 text-sm dark:border-gray-800'
       </template>
     </SectionIntro>
     <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <StatsCard compact title="Costo presupuestado" :value="money(totals.budgeted)" :subtitle="`${totals.count} partidas`">
+      <StatsCard compact title="Costo presupuestado" help="Suma del costo de todas las partidas del presupuesto, sin utilidad ni IGV." :value="money(totals.budgeted)" :subtitle="`${totals.count} partidas`">
         <template #icon><AppIcon icon="lucide:file-spreadsheet" :size="20" /></template>
       </StatsCard>
       <StatsCard
         compact
         title="Costo real"
+        help="Suma de lo que realmente costaron las partidas. Debajo, el ahorro o sobrecosto frente a lo presupuestado."
         :value="money(totals.actual)"
         :subtitle="totals.actual ? `${deviation >= 0 ? 'ahorro' : 'sobrecosto'} ${money(Math.abs(deviation))}` : `${totals.purchased} compradas`"
       >
         <template #icon><AppIcon icon="lucide:shopping-cart" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Abonado a proveedores" :value="money(totals.paid)">
+      <StatsCard compact title="Abonado a proveedores" help="Suma de los pagos ya registrados a proveedores y contratistas." :value="money(totals.paid)">
         <template #icon><AppIcon icon="lucide:hand-coins" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Saldo con proveedores" :value="money(totals.balance)" subtitle="por pagar">
+      <StatsCard compact title="Saldo con proveedores" help="Lo que aún falta pagar: costo real menos lo abonado, en las partidas con proveedor o con abonos." :value="money(totals.balance)" subtitle="por pagar">
         <template #icon><AppIcon icon="lucide:hourglass" :size="20" /></template>
       </StatsCard>
     </div>
@@ -291,10 +300,10 @@ const td = 'border-b border-gray-100 px-3 py-2 text-sm dark:border-gray-800'
         <BaseTabs v-model="activeView" :tabs="viewTabs" variant="segmented" />
       </div>
       <div class="flex flex-wrap items-center gap-3 border-b border-gray-200 p-4 dark:border-gray-800">
-        <div class="min-w-0 flex-1"><SearchInput v-model="search" placeholder="Buscar partida, grupo o proveedor..." /></div>
+        <div class="min-w-0 flex-1 sm:min-w-56"><SearchInput v-model="search" placeholder="Buscar partida, grupo o proveedor..." /></div>
         <div class="w-full sm:w-[190px]"><FormSelect v-model="filterStatus" :options="statusOptions" /></div>
         <div class="w-full sm:w-[210px]"><FormSelect v-model="filterSupplier" :options="supplierFilterOptions" /></div>
-        <BaseButton variant="outline" :loading="isExporting" :disabled="!items.length" @click="exportPurchases">
+        <BaseButton variant="outline" class="w-full sm:w-auto" :loading="isExporting" :disabled="!items.length" @click="exportPurchases">
           <ExcelIcon class="size-4" /> Exportar
         </BaseButton>
       </div>
@@ -320,7 +329,7 @@ const td = 'border-b border-gray-100 px-3 py-2 text-sm dark:border-gray-800'
                 </p>
                 <p class="text-theme-xs text-gray-400 dark:text-gray-500">{{ groupPath.get(row.id) }}</p>
               </td>
-              <td :class="[td, 'text-right tabular-nums']">{{ money(row.cost) }}</td>
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">{{ money(row.cost) }}</td>
               <td :class="[td, 'px-1']">
                 <BudgetCell
                   :value="row.actualCost != null ? String(row.actualCost) : ''"
@@ -334,7 +343,7 @@ const td = 'border-b border-gray-100 px-3 py-2 text-sm dark:border-gray-800'
                 />
               </td>
               <td
-                :class="[td, 'text-right tabular-nums', row.deviation == null ? 'text-gray-400' : row.deviation < 0 ? 'text-error-500' : 'text-success-600 dark:text-success-400']"
+                :class="[td, 'text-right whitespace-nowrap tabular-nums', row.deviation == null ? 'text-gray-400' : row.deviation < 0 ? 'text-error-500' : 'text-success-600 dark:text-success-400']"
               >
                 {{ row.deviation == null ? '—' : money(row.deviation) }}
               </td>
@@ -351,11 +360,11 @@ const td = 'border-b border-gray-100 px-3 py-2 text-sm dark:border-gray-800'
                 </div>
                 <p v-if="!row.supplierId && row.supplierName" class="px-2 pt-0.5 text-theme-xs text-gray-400">{{ row.supplierName }}</p>
               </td>
-              <td :class="[td, 'text-right tabular-nums']">
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">
                 {{ row.supplierPaymentsTotal ? money(row.supplierPaymentsTotal) : '—' }}
                 <span v-if="row.supplierPayments.length" class="block text-theme-xs text-gray-400">{{ row.supplierPayments.length }} abono(s)</span>
               </td>
-              <td :class="[td, 'text-right tabular-nums', (row.supplierBalance ?? 0) > 0.009 ? 'font-medium text-warning-600 dark:text-warning-400' : 'text-gray-400']">
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums', (row.supplierBalance ?? 0) > 0.009 ? 'font-medium text-warning-600 dark:text-warning-400' : 'text-gray-400']">
                 {{ row.supplierBalance == null || (!row.supplierId && !row.supplierName?.trim() && !row.supplierPaymentsTotal) ? '—' : money(row.supplierBalance) }}
               </td>
               <td :class="td"><FormSelect size="sm" :model-value="row.status" :options="ROW_STATUS_OPTIONS" :disabled="!canWrite" :aria-label="`Estado de ${row.description}`" @update:model-value="(value) => value && editor.updateRow(row.id, { status: value as BudgetRowStatus })" /></td>
@@ -380,22 +389,22 @@ const td = 'border-b border-gray-100 px-3 py-2 text-sm dark:border-gray-800'
     <BaseModal v-model="paymentsOpen" :title="`Abonos — ${liveRow?.description ?? ''}`" size="md">
       <div v-if="liveRow" class="space-y-4 p-1">
         <dl class="grid grid-cols-3 gap-3 text-sm">
-          <div><dt class="text-theme-xs text-gray-400">Costo real</dt><dd class="font-medium">{{ money(liveRow.actualCost) }}</dd></div>
-          <div><dt class="text-theme-xs text-gray-400">Abonado</dt><dd class="font-medium">{{ money(liveRow.supplierPaymentsTotal) }}</dd></div>
-          <div><dt class="text-theme-xs text-gray-400">Saldo</dt><dd class="font-medium text-warning-600">{{ money(liveRow.supplierBalance) }}</dd></div>
+          <div><dt class="text-theme-xs text-gray-400">Costo real</dt><dd class="font-medium tabular-nums">{{ money(liveRow.actualCost) }}</dd></div>
+          <div><dt class="text-theme-xs text-gray-400">Abonado</dt><dd class="font-medium tabular-nums">{{ money(liveRow.supplierPaymentsTotal) }}</dd></div>
+          <div><dt class="text-theme-xs text-gray-400">Saldo</dt><dd class="font-medium tabular-nums text-warning-600">{{ money(liveRow.supplierBalance) }}</dd></div>
         </dl>
         <ul v-if="liveRow.supplierPayments.length" class="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
           <li v-for="(p, i) in liveRow.supplierPayments" :key="p.id" class="flex items-center gap-3 px-3 py-2 text-sm">
             <span class="text-theme-xs text-gray-400">#{{ i + 1 }}</span>
-            <span class="text-gray-500">{{ formatShortDate(p.paidAt) }}</span>
+            <span class="whitespace-nowrap text-gray-500">{{ formatShortDate(p.paidAt) }}</span>
             <span class="min-w-0 flex-1 truncate text-gray-500">{{ p.note }}</span>
-            <span class="font-medium tabular-nums">{{ money(p.amount) }}</span>
+            <span class="font-medium whitespace-nowrap tabular-nums">{{ money(p.amount) }}</span>
             <IconButton v-if="canWrite" icon="lucide:trash-2" label="Eliminar abono" @click="editor.deleteSupplierPayment(p.id)" />
           </li>
         </ul>
         <p v-else class="text-sm text-gray-400">Aún no hay abonos.</p>
         <div v-if="canWrite" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <FormInput v-model="draft.amount" label="Monto" inputmode="decimal" :error="amountError" />
+          <FormInput v-model="draft.amount" label="Monto" inputmode="decimal" help="Lo que se le pagó al proveedor en este abono. Al abrir se propone el saldo pendiente; cámbielo si paga solo una parte." :error="amountError" />
           <FormInput v-model="draft.paidAt" type="date" label="Fecha" />
           <FormInput v-model="draft.note" label="Nota" placeholder="Opcional" />
         </div>

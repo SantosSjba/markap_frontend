@@ -79,7 +79,13 @@ const emit = defineEmits<{ back: [] }>()
         </p>
       </div>
     </div>
-    <div v-if="$slots.actions" class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+    <!-- Móvil: las acciones ocupan todo el ancho y cada botón con texto crece para llenar su fila
+         (filas parejas en vez de botones sueltos de distinto ancho). Los botones de solo ícono
+         (con aria-label, p. ej. «Acciones») mantienen su tamaño. -->
+    <div
+      v-if="$slots.actions"
+      class="flex w-full flex-wrap items-center gap-3 sm:w-auto max-sm:gap-2 max-sm:[&>div]:w-full max-sm:[&>div]:gap-2 max-sm:[&_button:not([aria-label])]:grow max-sm:[&_button:not([aria-label])]:justify-center max-sm:[&>a]:grow"
+    >
       <slot name="actions" />
     </div>
   </div>

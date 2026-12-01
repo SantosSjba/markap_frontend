@@ -70,6 +70,13 @@ const entries = computed(() =>
   visibleFeed.value.map(toCalendarEntry).sort((a, b) => a.start.localeCompare(b.start) || (a.time ?? '').localeCompare(b.time ?? '')),
 )
 
+/** Ayuda de cada indicador del cronograma. */
+const ORIGIN_HELP: Record<CalendarOrigin, string> = {
+  MANUAL: 'Reuniones, visitas y otros eventos agendados a mano.',
+  MILESTONE: 'Hitos de los proyectos y sus fechas de inicio y entrega estimada.',
+  TASK: 'Tareas de obra con fecha de inicio o fin planificada.',
+  FINANCE: 'Cobros al cliente aún pendientes, con fecha dentro del período.',
+}
 const countByOrigin = computed(() => {
   const counts: Record<CalendarOrigin, number> = { MANUAL: 0, MILESTONE: 0, TASK: 0, FINANCE: 0 }
   for (const i of feed.value ?? []) counts[originOf(i)]++
@@ -147,8 +154,8 @@ function onSelectDay(date: string) {
       </template>
     </PageHeader>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard v-for="o in CALENDAR_ORIGINS" :key="o.id" compact :title="o.label" :value="String(countByOrigin[o.id])" :subtitle="view === 'week' ? 'esta semana' : 'en el período'" :loading="isLoading">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatsCard v-for="o in CALENDAR_ORIGINS" :key="o.id" compact :title="o.label" :help="ORIGIN_HELP[o.id]" :value="String(countByOrigin[o.id])" :subtitle="view === 'week' ? 'esta semana' : 'en el período'" :loading="isLoading">
         <template #icon><span class="size-2.5 rounded-full" :class="CALENDAR_TONE_CLASSES[o.tone].dot" /></template>
       </StatsCard>
     </div>

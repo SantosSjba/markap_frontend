@@ -60,6 +60,7 @@ export interface CostingSnapshot {
   totalCost: number
   referencePrice: number
   marginPercent: number | null
+  currency?: string
   createdAt: string
 }
 

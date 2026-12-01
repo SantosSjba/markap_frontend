@@ -8,6 +8,7 @@ import type {
   ListSuppliersParams,
   ProduccionPurchaseOrderDetail,
   ProduccionPurchaseOrderListItem,
+  ProduccionPurchaseOrderStats,
   ProduccionSupplierDetail,
   ProduccionSupplierListItem,
   ReceivePurchaseOrderPayload,
@@ -79,10 +80,18 @@ export const produccionPurchasesApi: ProduccionPurchasesRepository = {
     if (params.search) sp.set('search', params.search)
     if (params.status) sp.set('status', params.status)
     if (params.supplierId) sp.set('supplierId', params.supplierId)
+    if (params.currency) sp.set('currency', params.currency)
     return apiClient
       .get<{ data: ProduccionPurchaseOrderListItem[]; total: number }>(`${ORDERS_BASE}?${sp}`)
       .then((r) => r.data)
   },
+
+  getPurchaseOrderStats: () =>
+    apiClient
+      .get<ProduccionPurchaseOrderStats>(`${ORDERS_BASE}/stats`, {
+        params: { applicationSlug: PRODUCCION_APP_SLUG },
+      })
+      .then((r) => r.data),
 
   getPurchaseOrder: (id: string) =>
     apiClient

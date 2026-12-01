@@ -1,5 +1,7 @@
 import type {
   CreateProduccionFurniturePayload,
+  FurnitureCostingQuery,
+  FurnitureCostingResult,
   ListProduccionFurnitureParams,
   ListProduccionFurnitureResponse,
   ProduccionFurnitureDetail,
@@ -13,4 +15,7 @@ export interface ProduccionCatalogRepository {
   create(payload: CreateProduccionFurniturePayload): Promise<ProduccionFurnitureDetail>
   update(id: string, payload: UpdateProduccionFurniturePayload): Promise<ProduccionFurnitureDetail>
   delete(id: string): Promise<void>
+  getCosting(id: string, query?: FurnitureCostingQuery): Promise<FurnitureCostingResult>
+  /** Convierte una ficha a medida en mueble del catálogo. */
+  promote(id: string, category: string): Promise<ProduccionFurnitureDetail>
 }

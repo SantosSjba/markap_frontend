@@ -5,6 +5,7 @@ import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
 import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
+import HelpTooltip from '@shared/presentation/components/ui/HelpTooltip.vue'
 import FormSelect from '@shared/presentation/components/forms/FormSelect.vue'
 import FormSectionCard from '@shared/presentation/components/forms/FormSectionCard.vue'
 import QuickActionsBar from '@shared/presentation/components/dashboard/QuickActionsBar.vue'
@@ -12,7 +13,7 @@ import type { QuickAction } from '@shared/presentation/components/dashboard/quic
 import MonthlyBarChart from '@shared/presentation/components/reports/MonthlyBarChart.vue'
 import { useCurrencyCatalog } from '@shared/presentation/composables/useCurrencyCatalog'
 import { splitCurrencyTotals } from '@shared/utils/money'
-import { toCalendarDateString } from '@shared/utils/formatters'
+import { formatShortDate, toCalendarDateString } from '@shared/utils/formatters'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { useAuthStore } from '@modules/auth/presentation/stores/auth.store'
 import { useArquitecturaReportsDashboard } from '../../features/reportes/presentation/composables/useArquitecturaReportes'
@@ -79,28 +80,31 @@ const reportLink = (tab: string) => ({
       <BaseButton size="sm" @click="query.refetch()">Reintentar</BaseButton>
     </BaseCard>
     <template v-else-if="d">
-      <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatsCard
           compact
           title="Proyectos activos"
+          help="Proyectos que aún no están finalizados ni cancelados, en cualquier etapa."
           :value="d.kpis.activeProjects"
         />
-        <StatsCard compact title="En obra" :value="d.kpis.inExecution" />
+        <StatsCard compact title="En obra" help="Proyectos en la etapa de obra en curso (compras, tareas, hitos y cobros)." :value="d.kpis.inExecution" />
         <StatsCard
           compact
           title="Cobrado este mes"
+          help="Cobros confirmados desde el día 1 de este mes hasta hoy, en su moneda original."
           :value="splitCurrencyTotals(d.totals.collected).main"
           :subtitle="splitCurrencyTotals(d.totals.collected).rest"
         />
         <StatsCard
           compact
           title="Por cobrar (actual)"
+          help="Lo que hoy falta cobrar a los clientes en los proyectos vigentes, sin importar el mes."
           :value="splitCurrencyTotals(d.totals.pending).main"
           :subtitle="splitCurrencyTotals(d.totals.pending).rest"
         />
       </div>
       <p class="text-xs text-gray-500">
-        Movimientos del {{ d.range.startDate }} al {{ d.range.endDate }}. Los
+        Movimientos del {{ formatShortDate(d.range.startDate) }} al {{ formatShortDate(d.range.endDate) }}. Los
         saldos reflejan la situación actual.
       </p>
       <div class="grid gap-5 xl:grid-cols-2">
@@ -170,7 +174,7 @@ const reportLink = (tab: string) => ({
           </div>
           <div>
             <p class="text-xs text-gray-500">Saldos de proveedores</p>
-            <BaseButton variant="link" :to="reportLink('compras')">{{
+            <BaseButton variant="link" :to="reportLink('proveedores')">{{
               splitCurrencyTotals(d.totals.supplierBalance).main
             }}</BaseButton>
             <p class="text-xs text-gray-500">
@@ -178,8 +182,11 @@ const reportLink = (tab: string) => ({
             </p>
           </div>
           <div>
-            <p class="text-xs text-gray-500">Proyectos fuera de plazo</p>
-            <BaseButton variant="link" :to="reportLink('rentabilidad')"
+            <p class="flex items-center gap-1 text-xs text-gray-500">
+              Proyectos fuera de plazo
+              <HelpTooltip :size="13" width="w-64" text="Proyectos vigentes cuya fecha de entrega estimada ya pasó." />
+            </p>
+            <BaseButton variant="link" :to="reportLink('indicadores')"
               >{{ d.alerts.overdueProjects }} proyectos</BaseButton
             >
           </div>

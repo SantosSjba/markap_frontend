@@ -85,14 +85,15 @@ function exportExcel() {
       </template>
     </ReportSectionHeader>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard compact title="Proyectos nuevos" :value="String(data.projects.length)" :subtitle="`${active} siguen activos`">
+    <!-- KPI dentro de la tarjeta de la pestaña: una columna en celular para no cortar montos -->
+    <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <StatsCard compact title="Nuevos" help="Proyectos creados dentro del periodo. «Siguen activos» son los que no se finalizaron ni cancelaron." :value="String(data.projects.length)" :subtitle="`${active} siguen activos`">
         <template #icon><AppIcon icon="lucide:folder-plus" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact :title="`Presupuestado · ${currency}`" :value="formatCurrencyRounded(budgetTotal, currency)" :subtitle="`${rows.length} en ${currency}`">
+      <StatsCard compact title="Presupuestado" help="Suma del presupuesto vigente (con IGV) de los proyectos nuevos en esta moneda. Sin presupuesto, se usa el estimado." :value="formatCurrencyRounded(budgetTotal, currency)" :subtitle="`${rows.length} en ${currency}`">
         <template #icon><AppIcon icon="lucide:file-spreadsheet" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Presupuesto promedio" :value="formatCurrencyRounded(avgBudget, currency)" subtitle="por proyecto">
+      <StatsCard compact title="Promedio" :value="formatCurrencyRounded(avgBudget, currency)" subtitle="por proyecto">
         <template #icon><AppIcon icon="lucide:calculator" :size="20" /></template>
       </StatsCard>
       <StatsCard
@@ -123,7 +124,7 @@ function exportExcel() {
             <p class="text-xs text-gray-400 dark:text-gray-500">{{ p.code }} · creado {{ formatShortDate(p.createdDate) }}</p>
           </TableCell>
           <TableCell class="px-4 py-2.5 text-right"><Badge :variant="stageVariant(p.status)">{{ projectStatusLabel(p.status, stageLabelMap) }}</Badge></TableCell>
-          <TableCell class="px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-brand-500 dark:text-brand-400">{{ formatCurrency(p.budget, currency) }}</TableCell>
+          <TableCell class="px-4 py-2.5 text-right text-sm font-semibold whitespace-nowrap tabular-nums text-brand-500 dark:text-brand-400">{{ formatCurrency(p.budget, currency) }}</TableCell>
           <TableCell class="px-4 py-2.5 text-right text-xs text-gray-500">{{ isActive(p.status) ? 'Activo' : '—' }}</TableCell>
           <TableCell class="px-4 py-2.5 text-right text-xs text-gray-500">{{ p.status === 'FINISHED' ? 'Sí' : '—' }}</TableCell>
         </TableRow>

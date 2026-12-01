@@ -169,7 +169,11 @@ const onSubmit = handleSubmit((v) => {
     @submit.prevent="onSubmit"
   >
     <div :class="isModal ? 'space-y-5' : 'space-y-6 xl:col-span-2'">
-      <FormSectionCard title="Funciones" subtitle="En qué puestos puede asignarse dentro de un proyecto">
+      <FormSectionCard
+        title="Funciones"
+        subtitle="En qué puestos puede asignarse dentro de un proyecto"
+        help="Al crear un proyecto, la persona solo aparece en los puestos marcados aquí. Ej.: si marcas Supervisor de obra, se podrá elegir como supervisor."
+      >
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormCheckbox
             v-for="role in TEAM_ROLES"
@@ -184,7 +188,11 @@ const onSubmit = handleSubmit((v) => {
         <p v-if="errors.roles && submitCount > 0" class="mt-3 text-xs text-error-600 dark:text-error-500">{{ errors.roles }}</p>
       </FormSectionCard>
 
-      <FormSectionCard title="Vínculo" subtitle="Relación con la empresa">
+      <FormSectionCard
+        title="Vínculo"
+        subtitle="Relación con la empresa"
+        help="Sirve para distinguir al personal de planilla de los freelance o terceros en la lista de Equipo. No cambia lo que se puede asignar."
+      >
         <OptionCardGroup
           :model-value="values.type"
           :options="typeCards"
@@ -207,6 +215,7 @@ const onSubmit = handleSubmit((v) => {
             v-bind="documentTypeIdBinds"
             class="md:col-span-2"
             label="Tipo de documento"
+            help="Opcional. Si lo eliges, se pide el número y se revisa su cantidad de dígitos (ej. DNI de 8)."
             :options="[{ value: '', label: 'Sin documento' }, ...documentTypeOptions]"
             placeholder="Seleccionar"
             :error="errors.documentTypeId"

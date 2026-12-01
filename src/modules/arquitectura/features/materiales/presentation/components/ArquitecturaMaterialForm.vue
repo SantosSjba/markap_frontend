@@ -148,10 +148,10 @@ const onSubmit = handleSubmit((v) => {
     <div :class="isModal ? 'space-y-5' : 'space-y-6 xl:col-span-2'">
       <FormSectionCard title="Datos del material o producto" subtitle="Cómo se identifica en el catálogo">
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FormInput v-bind="codeB" label="Código" placeholder="MAT-PIN-001" :disabled="isEditing" :error="errors.code" required />
+          <FormInput v-bind="codeB" label="Código" help="Identificador corto del material, por ejemplo MAT-PIN-001. Una vez guardado no se puede cambiar." placeholder="MAT-PIN-001" :disabled="isEditing" :error="errors.code" required />
           <FormInput v-bind="nameB" label="Nombre" placeholder="Pintura látex lavable blanco" :error="errors.name" required />
           <div>
-            <FormInput v-bind="categoryB" label="Categoría" placeholder="Pinturas" :list="categoryListId" :error="errors.category" required />
+            <FormInput v-bind="categoryB" label="Categoría" help="Grupo del material para filtrarlo en el catálogo. Elija una existente de la lista o escriba una nueva." placeholder="Pinturas" :list="categoryListId" :error="errors.category" required />
             <datalist :id="categoryListId">
               <option v-for="c in stats?.categories ?? []" :key="c" :value="c" />
             </datalist>
@@ -162,11 +162,11 @@ const onSubmit = handleSubmit((v) => {
       </FormSectionCard>
 
       <FormSectionCard title="Precio y stock" subtitle="Precio de referencia para presupuestos">
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
-          <FormSelect v-bind="unitB" label="Unidad" :options="unitOptions(values.unit)" :error="errors.unit" required />
-          <FormSelect v-bind="currencyB" label="Moneda" :options="currencyOptions" required />
-          <FormInput v-bind="priceB" type="number" inputmode="decimal" label="Precio ref." placeholder="0.00" :error="errors.price" required />
-          <FormInput v-bind="stockB" type="number" inputmode="decimal" label="Stock" placeholder="0" :error="errors.stock" />
+        <div :class="['grid grid-cols-1 gap-4 md:grid-cols-2', !isModal && 'xl:grid-cols-4']">
+          <FormSelect v-bind="unitB" label="Unidad" help="Cómo se vende o mide: und, m², ml, gl, etc. Es la unidad que toma la partida al agregarlo al presupuesto." :options="unitOptions(values.unit)" :error="errors.unit" required />
+          <FormSelect v-bind="currencyB" label="Moneda" help="Moneda del precio de referencia. Si el presupuesto usa otra moneda, el costo se ingresa a mano al agregarlo." :options="currencyOptions" required />
+          <FormInput v-bind="priceB" type="number" inputmode="decimal" label="Precio ref." help="Precio por unidad que se sugiere como costo al agregarlo a un presupuesto. Cambiarlo no modifica presupuestos ya hechos." placeholder="0.00" :error="errors.price" required />
+          <FormInput v-bind="stockB" type="number" inputmode="decimal" label="Stock" help="Cantidad disponible en almacén. Se actualiza a mano: agregarlo a un presupuesto no la descuenta." placeholder="0" :error="errors.stock" />
         </div>
       </FormSectionCard>
 

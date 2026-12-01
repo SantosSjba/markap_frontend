@@ -324,6 +324,8 @@ const onSubmit = handleSubmit((v) => {
         <OptionCardGroup
           v-if="!lockClientType"
           :model-value="clientType"
+          label="Tipo de cliente"
+          help="Sirve para clasificar al cliente en la lista y los indicadores. Si eliges RUC como documento, se marca Corporativo automáticamente."
           :options="[
             { value: 'RESIDENTIAL', label: 'Residencial', description: 'Persona: casa o departamento', icon: 'lucide:home' },
             { value: 'CORPORATE', label: 'Corporativo', description: 'Empresa: oficinas o locales', icon: 'lucide:building-2' },
@@ -335,6 +337,7 @@ const onSubmit = handleSubmit((v) => {
           <FormSelect
             v-bind="documentTypeIdBinds"
             label="Tipo de documento"
+            help="DNI para personas, RUC para empresas. Con RUC se pide razón social y representante legal."
             placeholder="Seleccionar"
             :options="documentTypeOptions"
             :error="errors.documentTypeId"
@@ -343,6 +346,7 @@ const onSubmit = handleSubmit((v) => {
           <FormInput
             v-bind="documentNumberBinds"
             label="N.º de documento"
+            help="Se revisa la cantidad de caracteres según el tipo elegido; DNI y RUC solo aceptan números (ej. DNI de 8 dígitos)."
             :placeholder="selectedDocumentType?.length ? '0'.repeat(selectedDocumentType.length) : '12345678'"
             :maxlength="selectedDocumentType?.length ?? undefined"
             :inputmode="selectedDocumentType && NUMERIC_DOCUMENT_CODES.includes(selectedDocumentType.code) ? 'numeric' : 'text'"
@@ -363,6 +367,7 @@ const onSubmit = handleSubmit((v) => {
               v-bind="legalRepresentativeNameBinds"
               class="md:col-span-2"
               label="Representante legal"
+              help="Persona que firma contratos en nombre de la empresa. Es opcional."
               placeholder="Nombre del representante"
               :error="errors.legalRepresentativeName"
             />
@@ -432,6 +437,7 @@ const onSubmit = handleSubmit((v) => {
             v-bind="departmentIdBinds"
             class="md:col-span-2"
             label="Departamento"
+            help="Si el cliente vive fuera del Perú, elige «Otros (extranjero / fuera de Perú)» al final de la lista y escribe país, región y ciudad."
             placeholder="Seleccionar"
             :options="departmentOptions"
             :loading="loadingDepartments"

@@ -54,3 +54,17 @@ export function useProduccionUnitOptions() {
 
   return { options, defaultUnit, isLoading, isError }
 }
+
+/** Formas de pago activas de la configuración (códigos que valida el backend al registrar un pago). */
+export function useProduccionPaymentMethodOptions() {
+  const { data, isLoading } = useProduccionConfigBootstrap()
+  const options = computed<SelectOption[]>(() =>
+    (data.value?.paymentMethods ?? [])
+      .filter((m) => m.isActive)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((m) => ({ value: m.code, label: m.label })),
+  )
+  const labelOf = (code: string | null | undefined) =>
+    code ? ((data.value?.paymentMethods ?? []).find((m) => m.code === code)?.label ?? code) : '—'
+  return { options, labelOf, isLoading }
+}

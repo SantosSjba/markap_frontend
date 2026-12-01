@@ -133,17 +133,43 @@ const onSubmit = handleSubmit(async (v) => {
 <template>
   <BaseModal v-model="open" :title="event ? 'Editar evento' : 'Nuevo evento'" size="lg">
     <form :id="FORM_ID" class="grid grid-cols-1 gap-4 sm:grid-cols-2" @submit.prevent="onSubmit">
-      <FormSelect v-bind="binds.eventType" label="Tipo" :options="typeOptions" required />
+      <FormSelect
+        v-bind="binds.eventType"
+        label="Tipo"
+        help="Indica qué clase de evento es. Las fechas límite se resaltan en naranja en el calendario."
+        :options="typeOptions"
+        required
+      />
       <FormInput v-bind="binds.title" label="Título" required />
       <div class="flex items-center sm:col-span-2">
-        <FormCheckbox :model-value="!!values.allDay" label="Todo el día" @update:model-value="setFieldValue('allDay', $event)" />
+        <FormCheckbox
+          :model-value="!!values.allDay"
+          label="Todo el día"
+          help="Márcalo si no tiene hora fija (ej. una entrega). Así no se piden horas de inicio ni de fin."
+          @update:model-value="setFieldValue('allDay', $event)" />
       </div>
       <FormInput v-bind="binds.date" type="date" label="Fecha" required />
-      <FormInput v-if="!values.allDay" v-bind="binds.startTime" type="time" label="Hora de inicio" required />
-      <FormInput v-bind="binds.endDate" type="date" label="Fecha de fin (si dura varios días)" />
+      <FormInput v-if="!values.allDay" v-bind="binds.startTime" type="time" label="Hora de inicio" help="Hora de Lima (Perú)." required />
+      <FormInput
+        v-bind="binds.endDate"
+        type="date"
+        label="Fecha de fin"
+        help="Solo si el evento dura varios días. Déjala vacía si empieza y termina el mismo día."
+      />
       <FormInput v-if="!values.allDay" v-bind="binds.endTime" type="time" label="Hora de fin" />
-      <FormCombobox v-model="projectId" label="Proyecto" :options="projectOptions" placeholder="Sin proyecto" />
-      <FormSelect v-bind="binds.assignedAgentId" label="Responsable" :options="agentOptions" />
+      <FormCombobox
+        v-model="projectId"
+        label="Proyecto"
+        help="Opcional. Si lo vinculas, el evento aparece al filtrar el cronograma por ese proyecto."
+        :options="projectOptions"
+        placeholder="Sin proyecto"
+      />
+      <FormSelect
+        v-bind="binds.assignedAgentId"
+        label="Responsable"
+        help="Integrante del equipo a cargo. El evento aparece al filtrar el cronograma por esa persona."
+        :options="agentOptions"
+      />
       <FormInput v-bind="binds.location" label="Ubicación" placeholder="Obra, oficina, municipalidad…" class="sm:col-span-2" />
       <FormTextarea v-bind="binds.description" label="Detalle" :rows="2" class="sm:col-span-2" />
     </form>

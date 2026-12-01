@@ -49,7 +49,7 @@ const paid = computed(() =>
   ),
 )
 const budgetByCurrency = computed(() =>
-  splitCurrencyTotals(sumByCurrency(activeProjects.value, (p) => p.currency, (p) => p.estimatedBudget)),
+  splitCurrencyTotals(sumByCurrency(activeProjects.value, (p) => p.budgetCurrency ?? p.currency, (p) => p.budgetTotal ?? p.estimatedBudget)),
 )
 
 const TABS = [
@@ -124,14 +124,14 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
     </div>
 
     <div v-else class="space-y-6">
-      <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatsCard compact title="Proyectos" :value="String(projects.length)" :subtitle="`${activeProjects.length} activos`" :loading="loadingProjects">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatsCard compact title="Proyectos" help="Todos los proyectos del cliente. «Activos» son los que no están finalizados ni cancelados." :value="String(projects.length)" :subtitle="`${activeProjects.length} activos`" :loading="loadingProjects">
           <template #icon><AppIcon icon="lucide:folder-kanban" :size="20" /></template>
         </StatsCard>
-        <StatsCard compact title="Cartera activa" :value="budgetByCurrency.main" :subtitle="budgetByCurrency.rest || 'presupuesto estimado'" :loading="loadingProjects">
+        <StatsCard compact title="Cartera activa" help="Suma del presupuesto de sus proyectos en curso (sin terminados ni cancelados). Si aún no hay presupuesto, usa el monto estimado." :value="budgetByCurrency.main" :subtitle="budgetByCurrency.rest || 'presupuesto activo / estimado'" :loading="loadingProjects">
           <template #icon><AppIcon icon="lucide:banknote" :size="20" /></template>
         </StatsCard>
-        <StatsCard compact title="Cobrado" :value="paid.main" :subtitle="paid.rest || 'en todos sus proyectos'" :loading="loadingPayments">
+        <StatsCard compact title="Cobrado" help="Pagos marcados como cobrados en todos sus proyectos. No incluye los programados ni los anulados." :value="paid.main" :subtitle="paid.rest || 'en todos sus proyectos'" :loading="loadingPayments">
           <template #icon><AppIcon icon="lucide:wallet" :size="20" /></template>
         </StatsCard>
         <StatsCard compact title="Teléfono" :value="client.primaryPhone || '—'" :subtitle="client.primaryEmail ?? 'sin email'">
@@ -186,8 +186,8 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
                 <p class="text-theme-xs text-gray-400">{{ p.code }} · {{ PROJECT_TYPE_LABELS[p.projectType] }}</p>
               </td>
               <td :class="td"><Badge variant="info">{{ projectStatusLabel(p.status, stageLabelMap) }}</Badge></td>
-              <td :class="[td, 'text-right tabular-nums']">{{ formatMoney(p.estimatedBudget, p.currency) }}</td>
-              <td :class="td">{{ Math.round(p.progressPct) }}%</td>
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">{{ formatMoney(p.budgetTotal ?? p.estimatedBudget, p.budgetTotal != null ? (p.budgetCurrency ?? p.currency) : p.currency) }}</td>
+              <td :class="[td, 'whitespace-nowrap tabular-nums']">{{ Math.round(p.progressPct) }}%</td>
               <td :class="[td, 'whitespace-nowrap text-gray-500']">{{ p.startDate ? formatShortDate(p.startDate) : '—' }} – {{ p.estimatedEndDate ? formatShortDate(p.estimatedEndDate) : '—' }}</td>
             </tr>
             <tr v-if="!projects.length">
@@ -221,7 +221,7 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
                 <p class="text-theme-xs text-gray-400">{{ PAYMENT_TYPE_LABELS[p.paymentType] ?? p.paymentType }}</p>
               </td>
               <td :class="[td, 'text-gray-500']">{{ p.project.code }}</td>
-              <td :class="[td, 'text-right font-medium tabular-nums', p.status === 'CANCELLED' ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-white/90']">
+              <td :class="[td, 'text-right font-medium whitespace-nowrap tabular-nums', p.status === 'CANCELLED' ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-white/90']">
                 {{ formatMoney(p.amount, p.currency) }}
               </td>
               <td :class="td"><Badge :variant="payStatus(p.status).variant">{{ payStatus(p.status).label }}</Badge></td>

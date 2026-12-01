@@ -52,6 +52,7 @@ async function submit() {
         v-if="hasRows"
         v-model="replace"
         label="Reemplazar el contenido actual (si no, se agrega al final)"
+        help="Marcado: se borran las filas actuales de la hoja y quedan solo las del Excel. Sin marcar: las del Excel se agregan debajo."
       />
       <BaseAlert v-if="warnings.length" type="warning" title="Importado con observaciones">
         <ul class="list-disc space-y-1 ps-4 text-sm">

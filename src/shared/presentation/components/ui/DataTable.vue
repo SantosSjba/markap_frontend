@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from './HelpTooltip.vue'
 import { ref, watch, computed, useSlots, onMounted, onUpdated } from 'vue'
 import {
   useVueTable,
@@ -52,6 +53,8 @@ export interface DataTableColumn {
   sortType?: 'alphanumeric' | 'basic'
   /** Rol en la vista de tarjeta (móvil); si se omite se deduce */
   card?: DataTableCardRole
+  /** Ayuda breve del encabezado: ícono «?» junto al título de la columna. */
+  help?: string
 }
 
 export type DataTableCardRole = 'title' | 'actions' | 'field' | 'hidden'
@@ -105,6 +108,10 @@ function alignClass(align?: string) {
   }
 }
 
+function headerHelp(header: Header<unknown, unknown>): string | undefined {
+  return (header.column.columnDef.meta as { help?: string } | undefined)?.help
+}
+
 function headerAlign(header: Header<unknown, unknown>) {
   const meta = header.column.columnDef.meta as { align?: string } | undefined
   return alignClass(meta?.align)
@@ -124,7 +131,7 @@ function toColumnDef(col: DataTableColumn): ColumnDef<unknown, unknown> {
   const base: ColumnDef<unknown, unknown> = {
     id: col.key,
     header: col.label,
-    meta: { align: col.align },
+    meta: { align: col.align, help: col.help },
     enableSorting: col.sortable === true,
   }
   if (col.sortable) {
@@ -362,7 +369,7 @@ function onCardSort(value: unknown) {
               ]"
               :aria-sort="ariaSort(header)"
             >
-              <template v-if="!header.isPlaceholder">
+              <span v-if="!header.isPlaceholder" class="inline-flex items-center gap-1">
                 <button
                   v-if="header.column.getCanSort()"
                   type="button"
@@ -382,7 +389,14 @@ function onCardSort(value: unknown) {
                   />
                 </button>
                 <template v-else>{{ header.column.columnDef.header }}</template>
-              </template>
+                <HelpTooltip
+                  v-if="headerHelp(header)"
+                  :title="String(header.column.columnDef.header ?? '')"
+                  :text="headerHelp(header)"
+                  :size="13"
+                  width="w-64"
+                />
+              </span>
             </th>
           </tr>
         </thead>

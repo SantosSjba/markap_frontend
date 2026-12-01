@@ -18,6 +18,7 @@ export const arquitecturaTeamKeys = {
   root: ['agents', ARQUITECTURA_APP_SLUG] as const,
   list: (params: ListTeamParams) => [...arquitecturaTeamKeys.root, 'team', 'list', params] as const,
   active: () => [...arquitecturaTeamKeys.root, 'team', 'active'] as const,
+  all: () => [...arquitecturaTeamKeys.root, 'team', 'all'] as const,
   detail: (id: string) => [...arquitecturaTeamKeys.root, 'team', 'detail', id] as const,
 }
 
@@ -35,6 +36,15 @@ export function useArquitecturaActiveTeam() {
   return useQuery({
     queryKey: arquitecturaTeamKeys.active(),
     queryFn: () => fetchAllPages((page, limit) => repository.list({ page, limit, isActive: true })),
+  })
+}
+
+/** Todo el equipo (activos e inactivos) para los indicadores del listado. */
+export function useArquitecturaAllTeam() {
+  const repository = useService(arquitecturaTeamRepositoryKey)
+  return useQuery({
+    queryKey: arquitecturaTeamKeys.all(),
+    queryFn: () => fetchAllPages((page, limit) => repository.list({ page, limit })),
   })
 }
 

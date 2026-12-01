@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '../ui/HelpTooltip.vue'
 import { computed, useAttrs, useId } from 'vue'
 import { fieldErrorClass, fieldHintClass, fieldLabelClass, textareaClass } from './field-classes'
 /**
@@ -10,6 +11,8 @@ interface Props {
   modelValue?: string | null
   placeholder?: string
   label?: string
+  /** Ayuda breve junto a la etiqueta: ícono «?» que explica el campo (hover, foco o toque). */
+  help?: string
   error?: string
   hint?: string
   disabled?: boolean
@@ -55,10 +58,13 @@ const handleInput = (event: Event) => {
 
 <template>
   <div role="group" data-slot="field" class="flex w-full flex-col gap-2" v-bind="wrapperAttrs">
-    <label v-if="label" :for="textareaId" :class="fieldLabelClass">
-      {{ label }}
-      <span v-if="required" class="text-error-500">*</span>
-    </label>
+    <div v-if="label" class="flex items-center gap-1.5">
+      <label :for="textareaId" :class="fieldLabelClass">
+        {{ label }}
+        <span v-if="required" class="text-error-500">*</span>
+      </label>
+      <HelpTooltip v-if="help" :title="label" :text="help" :size="14" width="w-72" align="start" />
+    </div>
     <textarea
       v-bind="controlAttrs"
       :id="textareaId"

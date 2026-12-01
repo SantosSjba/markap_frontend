@@ -3,6 +3,8 @@ import { PRODUCCION_APP_SLUG } from '../../../config/app.constants'
 import type { ProduccionCatalogRepository } from '../domain/repositories/catalog.repository'
 import type {
   CreateProduccionFurniturePayload,
+  FurnitureCostingQuery,
+  FurnitureCostingResult,
   ListProduccionFurnitureParams,
   ListProduccionFurnitureResponse,
   ProduccionFurnitureDetail,
@@ -24,6 +26,7 @@ export const produccionCatalogApiRepository: ProduccionCatalogRepository = {
     if (params.search) searchParams.set('search', params.search)
     if (params.category) searchParams.set('category', params.category)
     if (params.isActive !== undefined) searchParams.set('isActive', String(params.isActive))
+    if (params.includeCustom !== undefined) searchParams.set('includeCustom', String(params.includeCustom))
     return apiClient
       .get<ListProduccionFurnitureResponse>(`${BASE}?${searchParams.toString()}`)
       .then((r) => r.data)
@@ -63,4 +66,25 @@ export const produccionCatalogApiRepository: ProduccionCatalogRepository = {
         params: { applicationSlug: PRODUCCION_APP_SLUG },
       })
       .then(() => undefined),
+
+  getCosting: (id: string, query: FurnitureCostingQuery = {}) =>
+    apiClient
+      .get<FurnitureCostingResult>(`${BASE}/${id}/costing`, {
+        params: {
+          applicationSlug: PRODUCCION_APP_SLUG,
+          ...(query.utility !== undefined ? { utility: query.utility } : {}),
+          ...(query.currency ? { currency: query.currency } : {}),
+          ...(query.exchangeRate !== undefined ? { exchangeRate: query.exchangeRate } : {}),
+        },
+      })
+      .then((r) => r.data),
+
+  promote: (id: string, category: string) =>
+    apiClient
+      .post<ProduccionFurnitureDetail>(
+        `${BASE}/${id}/promote`,
+        { category },
+        { params: { applicationSlug: PRODUCCION_APP_SLUG } },
+      )
+      .then((r) => r.data),
 }

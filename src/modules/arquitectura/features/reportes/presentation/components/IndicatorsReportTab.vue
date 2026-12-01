@@ -85,17 +85,18 @@ function exportExcel() {
       @export="exportExcel"
     />
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard compact title="Proyectos activos" :value="String(k.activeProjects)" :subtitle="`${k.inExecution} en obra · ${k.quotation} en cotización`">
+    <!-- KPI dentro de la tarjeta de la pestaña: una columna en celular para no cortar montos -->
+    <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <StatsCard compact title="Activos" help="Proyectos que hoy no están finalizados ni cancelados. No depende del periodo." :value="String(k.activeProjects)" :subtitle="`${k.inExecution} en obra · ${k.quotation} en cotización`">
         <template #icon><AppIcon icon="lucide:folder-kanban" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Clientes" :value="String(k.clients)" subtitle="con proyectos">
+      <StatsCard compact title="Clientes" help="Total de clientes registrados en Arquitectura." :value="String(k.clients)" subtitle="registrados">
         <template #icon><AppIcon icon="lucide:users" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Tareas de obra" :value="`${taskPct} %`" :subtitle="`${k.completedTasks} de ${k.tasks} completadas`">
+      <StatsCard compact title="Tareas" help="Porcentaje de tareas de obra marcadas como terminadas, sumando todos los proyectos." :value="`${taskPct} %`" :subtitle="`${k.completedTasks} de ${k.tasks} completadas`">
         <template #icon><AppIcon icon="lucide:list-checks" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Incidencias abiertas" :value="String(k.openIncidents)" :subtitle="k.openIncidents ? 'por resolver' : 'ninguna'">
+      <StatsCard compact title="Incidencias" help="Incidencias de obra que aún no se han cerrado, en todos los proyectos." :value="String(k.openIncidents)" :subtitle="k.openIncidents ? 'por resolver' : 'ninguna'">
         <template #icon><AppIcon icon="lucide:triangle-alert" :size="20" /></template>
       </StatsCard>
     </div>

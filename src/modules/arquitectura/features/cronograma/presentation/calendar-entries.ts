@@ -9,7 +9,7 @@ export type CalendarOrigin = 'MANUAL' | 'MILESTONE' | 'TASK' | 'FINANCE'
 export const CALENDAR_ORIGINS: { id: CalendarOrigin; label: string; tone: CalendarTone }[] = [
   { id: 'MANUAL', label: 'Agenda', tone: 'brand' },
   { id: 'MILESTONE', label: 'Hitos y fechas', tone: 'purple' },
-  { id: 'TASK', label: 'Tareas de obra', tone: 'blue' },
+  { id: 'TASK', label: 'Tareas', tone: 'blue' },
   { id: 'FINANCE', label: 'Cobros', tone: 'success' },
 ]
 

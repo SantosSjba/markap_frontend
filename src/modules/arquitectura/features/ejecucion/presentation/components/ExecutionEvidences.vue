@@ -71,7 +71,7 @@ async function remove(e: ArquitecturaExecutionEvidenceDto) {
           width="w-72"
         />
       </span>
-      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:upload" class="sm:ml-auto" @click="openUpload">Subir evidencia</BaseButton>
+      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:upload" class="w-full sm:ml-auto sm:w-auto" @click="openUpload">Subir evidencia</BaseButton>
     </div>
 
     <div v-if="!visible.length" class="rounded-xl border border-dashed border-gray-200 py-12 text-center text-sm text-gray-400 dark:border-gray-800 dark:text-gray-500">
@@ -103,7 +103,7 @@ async function remove(e: ArquitecturaExecutionEvidenceDto) {
           <FormSelect v-model="draft.kind" label="Tipo" :options="kindOptions" />
           <FormInput v-model="draft.date" type="date" label="Fecha" />
         </div>
-        <FormSelect v-model="draft.taskId" label="Tarea" :options="taskOptions" />
+        <FormSelect v-model="draft.taskId" label="Tarea" help="Opcional. Asocie el archivo a una tarea para encontrarlo luego con el filtro." :options="taskOptions" />
       </div>
       <template #footer>
         <div class="flex justify-end gap-2">

@@ -120,9 +120,9 @@ const portfolio = computed(() => splitCurrencyTotals(stats.value?.activeBudgetBy
 const columns = [
   { key: 'project', label: 'Proyecto', align: 'left' as const },
   { key: 'client', label: 'Cliente', align: 'left' as const },
-  { key: 'stage', label: 'Etapa', align: 'left' as const },
-  { key: 'money', label: 'Presupuesto', align: 'left' as const },
-  { key: 'progress', label: 'Avance', align: 'left' as const },
+  { key: 'stage', label: 'Etapa', align: 'left' as const, help: 'En qué punto del ciclo va el proyecto, de anteproyecto a finalizado. Debajo, el tipo de proyecto.' },
+  { key: 'money', label: 'Presupuesto', align: 'left' as const, help: 'Monto del presupuesto vigente (o el estimado si aún no hay). Debajo, lo cobrado al cliente y su porcentaje.' },
+  { key: 'progress', label: 'Avance', align: 'left' as const, help: 'Avance global de la obra. Se actualiza a mano; el sistema sugiere uno según las tareas.' },
   { key: 'dates', label: 'Fechas', align: 'left' as const },
   { key: 'actions', label: '', align: 'right' as const },
 ]
@@ -233,8 +233,8 @@ const getActions = (r: ArquitecturaProjectListItem) => {
       <span class="max-w-xl text-error-500 dark:text-error-400">{{ getApiErrorMessage(statsQuery.error.value) }}</span>
       <BaseButton variant="outline" size="sm" class="ml-auto shrink-0" @click="() => statsQuery.refetch()">Reintentar</BaseButton>
     </div>
-    <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      <StatsCard compact title="Activos" :value="String(activeCount)" :subtitle="`${stats?.createdThisMonth ?? 0} nuevos este mes`" :loading="statsQuery.isPending.value">
+    <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatsCard compact title="Activos" help="Proyectos que no están finalizados ni cancelados." :value="String(activeCount)" :subtitle="`${stats?.createdThisMonth ?? 0} nuevos este mes`" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:folder-kanban" :size="20" color="var(--color-primary)" /></template>
       </StatsCard>
       <StatsCard compact title="En cotización" :value="String(stats?.byStatus.QUOTE ?? 0)" :subtitle="`${stats?.byStatus.DESIGN ?? 0} en anteproyecto`" :loading="statsQuery.isPending.value">
@@ -243,13 +243,10 @@ const getActions = (r: ArquitecturaProjectListItem) => {
       <StatsCard compact title="En obra" :value="String(stats?.byStatus.IN_PROGRESS ?? 0)" :subtitle="`${stats?.byStatus.APPROVED ?? 0} aprobados`" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:hammer" :size="20" color="#2563eb" /></template>
       </StatsCard>
-      <StatsCard compact title="Finalizados" :value="String(stats?.byStatus.FINISHED ?? 0)" :subtitle="`${stats?.byStatus.CANCELLED ?? 0} cancelados`" :loading="statsQuery.isPending.value">
-        <template #icon><AppIcon icon="lucide:check-circle-2" :size="20" color="#16a34a" /></template>
-      </StatsCard>
       <StatsCard
         compact
-        class="col-span-2 sm:col-span-1"
         title="Cartera activa"
+        help="Suma del presupuesto de los proyectos activos. Si un proyecto aún no tiene presupuesto, se usa su monto estimado."
         :value="portfolio.main"
         :subtitle="portfolio.rest || 'presupuesto activo / estimado'"
         :loading="statsQuery.isPending.value"
@@ -272,7 +269,7 @@ const getActions = (r: ArquitecturaProjectListItem) => {
           empty-text="No hay proyectos con estos filtros."
         >
           <template #toolbar>
-            <div class="min-w-0 flex-1">
+            <div class="min-w-0 flex-1 sm:min-w-56">
               <SearchInput v-model="searchInput" placeholder="Buscar por código, nombre o cliente..." />
             </div>
             <div class="flex shrink-0 flex-wrap gap-3 sm:flex-nowrap">
@@ -320,11 +317,11 @@ const getActions = (r: ArquitecturaProjectListItem) => {
             </td>
             <td class="px-4 py-3">
               <div class="flex flex-col gap-0.5 text-sm">
-                <span class="font-medium text-gray-800 dark:text-white/90">
+                <span class="font-medium whitespace-nowrap tabular-nums text-gray-800 dark:text-white/90">
                   {{ formatMoney(shownBudget(asRow(row)).amount, shownBudget(asRow(row)).currency) }}
                   <span class="text-xs font-normal text-gray-400 dark:text-gray-500">{{ shownBudget(asRow(row)).caption }}</span>
                 </span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">
+                <span class="text-xs whitespace-nowrap tabular-nums text-gray-500 dark:text-gray-400">
                   Cobrado {{ formatMoney(asRow(row).paidTotal, asRow(row).currency) }}<template v-if="paidPct(asRow(row)) !== null"> · {{ paidPct(asRow(row)) }}%</template>
                 </span>
               </div>
@@ -358,7 +355,7 @@ const getActions = (r: ArquitecturaProjectListItem) => {
           <span class="text-base font-semibold text-gray-800 dark:text-white/90">Cancelar proyecto</span>
         </div>
       </template>
-      <div class="space-y-3 p-4">
+      <div class="space-y-3">
         <p class="text-sm text-gray-500 dark:text-gray-400">
           ¿Marcar como cancelado el proyecto
           <span class="font-semibold text-gray-800 dark:text-white/90">{{ cancelTarget?.code }}</span>
@@ -368,10 +365,12 @@ const getActions = (r: ArquitecturaProjectListItem) => {
           El proyecto pasará a «Cancelado». Puede revertirlo desde Editar.
         </p>
       </div>
-      <div class="flex justify-end gap-3 border-t border-gray-200 p-4 dark:border-gray-800">
-        <BaseButton variant="ghost" @click="closeCancelModal">Cerrar</BaseButton>
-        <BaseButton variant="danger" icon="lucide:ban" :loading="isCancelPending" @click="executeCancel">Confirmar</BaseButton>
-      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <BaseButton variant="ghost" @click="closeCancelModal">Cerrar</BaseButton>
+          <BaseButton variant="danger" icon="lucide:ban" :loading="isCancelPending" @click="executeCancel">Confirmar</BaseButton>
+        </div>
+      </template>
     </BaseModal>
   </div>
 </template>

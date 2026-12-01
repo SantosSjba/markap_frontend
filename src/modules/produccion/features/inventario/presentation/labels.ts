@@ -1,8 +1,3 @@
-export function formatSol(amount: number | null | undefined): string {
-  if (amount == null || Number.isNaN(amount)) return '—'
-  return `S/ ${Number(amount).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
 export function formatQty(qty: number | null | undefined, unit?: string): string {
   if (qty == null || Number.isNaN(qty)) return '—'
   const n = Number(qty)
@@ -13,22 +8,21 @@ export function formatQty(qty: number | null | undefined, unit?: string): string
   return unit ? `${formatted} ${unit}` : formatted
 }
 
-export const MATERIAL_CATEGORIES = [
-  'Tableros',
-  'Herrajes',
-  'Adhesivos',
-  'Acabados',
-  'Otros',
-] as const
-
 export const MOVEMENT_TYPE_LABELS: Record<string, string> = {
   IN: 'Ingreso',
   OUT: 'Salida',
   ADJUST: 'Ajuste',
 }
 
-export const MOVEMENT_TYPE_OPTIONS = [
-  { value: 'IN', label: 'Ingreso' },
-  { value: 'OUT', label: 'Salida' },
-  { value: 'ADJUST', label: 'Ajuste de stock' },
-] as const
+export const SOURCE_TYPE_LABELS: Record<string, string> = {
+  MANUAL: 'Manual',
+  ADJUSTMENT: 'Ajuste de inventario',
+  PURCHASE_RECEIPT: 'Recepción de compra',
+  WORK_ORDER: 'Orden de trabajo',
+  RETURN: 'Devolución de OT',
+}
+
+export const SOURCE_TYPE_OPTIONS = Object.entries(SOURCE_TYPE_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}))

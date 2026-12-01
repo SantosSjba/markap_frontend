@@ -161,7 +161,7 @@ const cellClass = 'border-b border-gray-100 px-1 py-0.5 dark:border-gray-800'
       <td v-else-if="isNote" :class="cellClass" />
 
       <!-- Grupos: solo subtotales -->
-      <td v-else-if="isGroup" :class="[cellClass, 'px-3 text-right text-sm font-semibold tabular-nums text-gray-800 dark:text-white/90']">
+      <td v-else-if="isGroup" :class="[cellClass, 'px-3 text-right text-sm font-semibold whitespace-nowrap tabular-nums text-gray-800 dark:text-white/90']">
         <template v-if="col === 'cost'">{{ fmt(row.cost) }}</template>
         <template v-else-if="col === 'price'">{{ fmt(row.price) }}</template>
         <template v-else-if="col === 'igv' && row.igv">{{ fmt(row.igv) }}</template>
@@ -230,7 +230,7 @@ const cellClass = 'border-b border-gray-100 px-1 py-0.5 dark:border-gray-800'
           />
         </label>
       </td>
-      <td v-else-if="col === 'price'" :class="[cellClass, 'px-3 text-right text-sm font-medium tabular-nums text-gray-800 dark:text-white/90']">
+      <td v-else-if="col === 'price'" :class="[cellClass, 'px-3 text-right text-sm font-medium whitespace-nowrap tabular-nums text-gray-800 dark:text-white/90']">
         {{ fmt(row.price) }}
       </td>
       <td v-else-if="col === 'status'" :class="cellClass">

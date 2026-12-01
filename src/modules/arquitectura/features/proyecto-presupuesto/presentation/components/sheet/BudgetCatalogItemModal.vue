@@ -151,6 +151,7 @@ function submit() {
           v-model="selectedId"
           class="min-w-0 flex-1"
           label="Material o producto"
+          help="Elija un material del catálogo; se copian su nombre, unidad y precio. Si no existe, créelo con «Nuevo»."
           :options="options"
           :loading="catalog.isLoading.value"
           :disabled="saving"
@@ -178,6 +179,7 @@ function submit() {
         <FormSelect
           v-model="groupId"
           label="Ubicación en el presupuesto"
+          help="Grupo de la hoja (nivel, ambiente) donde se agrega la partida."
           :options="groups"
           :disabled="saving"
         />
@@ -187,10 +189,11 @@ function submit() {
           :disabled="saving"
           required
         />
-        <div class="grid gap-3 sm:grid-cols-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <FormInput
             v-model="unit"
             label="Unidad"
+            help="Cómo se mide: m², ml, und, glb, etc."
             :disabled="saving"
             required
           />
@@ -198,6 +201,7 @@ function submit() {
             v-model="quantity"
             type="number"
             label="Cantidad / metrado"
+            help="Cuántas unidades lleva el proyecto. Ej.: 45.5 (m²). Debe ser mayor que cero."
             :min="0.0001"
             step="any"
             :disabled="saving"
@@ -207,6 +211,7 @@ function submit() {
             v-model="unitPrice"
             type="number"
             :label="`Costo unitario (${sheet.budget.currency})`"
+            help="Costo de 1 unidad sin utilidad ni IGV, en la moneda del presupuesto. Viene del catálogo y puede cambiarlo."
             :min="0"
             step="any"
             :disabled="saving"
@@ -221,6 +226,7 @@ function submit() {
         <FormSelect
           v-model="supplierId"
           label="Proveedor de referencia (opcional)"
+          help="Proveedores vinculados a este material en el catálogo. Puede dejarlo para después y elegirlo en Compras."
           :options="suppliers"
           :loading="detail.isLoading.value"
           :disabled="saving || detail.isError.value"

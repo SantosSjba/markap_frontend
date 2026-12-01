@@ -86,9 +86,9 @@ const typeLabel = (t: ArquitecturaClientType) => (t === 'CORPORATE' ? 'Corporati
 const columns = [
   { key: 'client', label: 'Cliente', align: 'left' as const },
   { key: 'contact', label: 'Contacto', align: 'left' as const },
-  { key: 'type', label: 'Tipo', align: 'left' as const },
-  { key: 'projects', label: 'Proyectos', align: 'left' as const },
-  { key: 'status', label: 'Estado', align: 'left' as const },
+  { key: 'type', label: 'Tipo', align: 'left' as const, help: 'Residencial: persona o familia. Corporativo: empresa.' },
+  { key: 'projects', label: 'Proyectos', align: 'left' as const, help: 'Total de proyectos del cliente y cuántos siguen activos (sin finalizar ni cancelar).' },
+  { key: 'status', label: 'Estado', align: 'left' as const, help: 'Un cliente desactivado queda «Inactivo» en Arquitectura.' },
   { key: 'actions', label: '', align: 'right' as const },
 ]
 const asClient = (r: unknown) => r as ClientListItem
@@ -181,7 +181,7 @@ async function handleExport() {
       <span class="max-w-xl text-error-500 dark:text-error-400">{{ getApiErrorMessage(statsQuery.error.value) }}</span>
       <BaseButton variant="outline" size="sm" class="ml-auto shrink-0" @click="() => statsQuery.refetch()">Reintentar</BaseButton>
     </div>
-    <div v-else class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <StatsCard compact title="Clientes" :value="String(stats?.total ?? 0)" :subtitle="`${stats?.active ?? 0} activos`" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:users" :size="20" color="var(--color-primary)" /></template>
       </StatsCard>
@@ -191,7 +191,7 @@ async function handleExport() {
       <StatsCard compact title="Corporativos" :value="String(stats?.corporate ?? 0)" subtitle="empresas" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:building-2" :size="20" color="#16a34a" /></template>
       </StatsCard>
-      <StatsCard compact title="Inactivos" :value="String((stats?.total ?? 0) - (stats?.active ?? 0))" subtitle="sin seguimiento" :loading="statsQuery.isPending.value">
+      <StatsCard compact title="Inactivos" help="Clientes que se desactivaron en Arquitectura." :value="String((stats?.total ?? 0) - (stats?.active ?? 0))" subtitle="sin seguimiento" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:user-x" :size="20" color="#d97706" /></template>
       </StatsCard>
     </div>
@@ -204,7 +204,7 @@ async function handleExport() {
       <template v-else>
         <DataTable :columns="columns" :data="clients" row-key="id" :loading="isLoading || isFetching" empty-text="No hay clientes con estos filtros.">
           <template #toolbar>
-            <div class="min-w-0 flex-1"><SearchInput v-model="searchInput" placeholder="Buscar por nombre, documento o email..." /></div>
+            <div class="min-w-0 flex-1 sm:min-w-56"><SearchInput v-model="searchInput" placeholder="Buscar por nombre, documento o email..." /></div>
             <div class="flex shrink-0 flex-wrap gap-3 sm:flex-nowrap">
               <div class="w-full min-w-0 sm:w-[170px]"><FormSelect v-model="filterType" :options="typeOptions" /></div>
               <div class="w-full min-w-0 sm:w-[170px]"><FormSelect v-model="filterStatus" :options="statusOptions" /></div>

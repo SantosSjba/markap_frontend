@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import FormSectionCard from '@shared/presentation/components/forms/FormSectionCard.vue'
+import HelpTooltip from '@shared/presentation/components/ui/HelpTooltip.vue'
 import { formatShortDate } from '@shared/utils/formatters'
 import { formatMoney } from '@shared/utils/money'
 import { INTERVENTION_LEVEL_LABELS } from '../../../../proyecto-presupuesto/presentation/labels'
@@ -79,12 +80,18 @@ const team = computed(() => [
             <span class="text-gray-800 dark:text-white/90">S/ {{ p.exchangeRate }}</span>
           </li>
           <li class="flex justify-between gap-2">
-            <span class="text-gray-600 dark:text-gray-400">Presupuesto estimado</span>
-            <span class="font-medium text-gray-800 dark:text-white/90">{{ formatMoney(p.estimatedBudget, p.currency) }}</span>
+            <span class="flex items-center gap-1 text-gray-600 dark:text-gray-400">
+              Presupuesto estimado
+              <HelpTooltip :size="13" width="w-64" text="Monto aproximado cargado al crear el proyecto. Cuando existe el presupuesto detallado, las cifras usan ese." />
+            </span>
+            <span class="font-medium whitespace-nowrap tabular-nums text-gray-800 dark:text-white/90">{{ formatMoney(p.estimatedBudget, p.currency) }}</span>
           </li>
           <li class="flex justify-between gap-2">
-            <span class="text-gray-600 dark:text-gray-400">Utilidad · GG · IGV</span>
-            <span class="text-gray-800 dark:text-white/90">{{ p.defaultUtilityPct }}% · {{ p.defaultOverheadPct }}% · {{ p.defaultIgvPct }}%</span>
+            <span class="flex items-center gap-1 text-gray-600 dark:text-gray-400">
+              Utilidad · GG · IGV
+              <HelpTooltip :size="13" width="w-64" text="Porcentajes con los que arranca el primer presupuesto (GG = gastos generales). Los vigentes se ajustan en la pestaña Presupuesto." />
+            </span>
+            <span class="whitespace-nowrap tabular-nums text-gray-800 dark:text-white/90">{{ p.defaultUtilityPct }}% · {{ p.defaultOverheadPct }}% · {{ p.defaultIgvPct }}%</span>
           </li>
         </ul>
       </FormSectionCard>

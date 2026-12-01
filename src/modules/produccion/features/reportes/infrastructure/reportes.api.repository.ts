@@ -2,22 +2,24 @@ import type { ProduccionReportesRepository } from '../domain/repositories/report
 import { apiClient } from '@shared/infrastructure/http/api-client'
 import { PRODUCCION_APP_SLUG } from '../../../config/app.constants'
 import type {
-  ProduccionReportesRangeParams,
-  ProduccionReportsDashboard,
+  ProduccionDashboard,
+  ProduccionReportByKind,
+  ProduccionReportKind,
+  ProduccionReportRange,
 } from '../domain/reportes.types'
-const BASE = '/produccion-reports'
+const REPORTS_BASE = '/produccion-reports'
+const DASHBOARD_BASE = '/produccion-dashboard'
 
 export const produccionReportesApi: ProduccionReportesRepository = {
-  getDashboard: (params: ProduccionReportesRangeParams) =>
+  getReport: <K extends ProduccionReportKind>(kind: K, range: ProduccionReportRange) =>
     apiClient
-      .get<ProduccionReportsDashboard>(`${BASE}/dashboard`, {
-        params: {
-          applicationSlug: PRODUCCION_APP_SLUG,
-          startDate: params.startDate,
-          endDate: params.endDate,
-          clientId: params.clientId || undefined,
-          category: params.category || undefined,
-        },
+      .get<ProduccionReportByKind[K]>(`${REPORTS_BASE}/${kind}`, {
+        params: { applicationSlug: PRODUCCION_APP_SLUG, from: range.from, to: range.to },
       })
+      .then((r) => r.data),
+
+  getDashboard: () =>
+    apiClient
+      .get<ProduccionDashboard>(DASHBOARD_BASE, { params: { applicationSlug: PRODUCCION_APP_SLUG } })
       .then((r) => r.data),
 }

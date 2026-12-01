@@ -9,6 +9,7 @@ import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import BasePagination from '@shared/presentation/components/ui/BasePagination.vue'
 import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
 import Badge from '@shared/presentation/components/ui/Badge.vue'
 import DataTable from '@shared/presentation/components/ui/DataTable.vue'
 import ActionsDropdown from '@shared/presentation/components/ui/ActionsDropdown.vue'
@@ -29,6 +30,7 @@ import { TEAM_MEMBER_TYPE_LABELS, TEAM_ROLE_LABELS } from '../labels'
 import {
   useDeleteArquitecturaTeamMember,
   useArquitecturaTeamList,
+  useArquitecturaAllTeam,
   useUpdateArquitecturaTeamMember,
 } from '../composables/useTeam'
 /**
@@ -61,6 +63,16 @@ watch(
 )
 
 const { data: listResult, isFetching, isError, error, refetch } = useArquitecturaTeamList(listParams)
+const allTeamQuery = useArquitecturaAllTeam()
+const teamStats = computed(() => {
+  const all = allTeamQuery.data.value ?? []
+  return {
+    total: all.length,
+    active: all.filter((m) => m.isActive).length,
+    internal: all.filter((m) => m.type === 'INTERNAL').length,
+    external: all.filter((m) => m.type === 'EXTERNAL').length,
+  }
+})
 const members = computed(() => listResult.value?.data ?? [])
 const total = computed(() => listResult.value?.total ?? 0)
 
@@ -161,11 +173,12 @@ const tableColumns = [
     sortable: true,
     sortAccessor: (r: unknown) => (r as TeamMember).fullName,
   },
-  { key: 'funciones', label: 'Funciones', align: 'left' as const },
+  { key: 'funciones', label: 'Funciones', align: 'left' as const, help: 'Roles que cumple en el equipo. Una persona puede tener varios.' },
   {
     key: 'vinculo',
     label: 'Vínculo',
     align: 'left' as const,
+    help: 'Personal propio del estudio o colaborador externo.',
     sortable: true,
     sortAccessor: (r: unknown) => (r as TeamMember).type,
   },
@@ -248,6 +261,21 @@ async function handleExport() {
       </template>
     </PageHeader>
 
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatsCard compact title="Integrantes" :value="String(teamStats.total)" subtitle="en el equipo" :loading="allTeamQuery.isPending.value">
+        <template #icon><AppIcon icon="lucide:users" :size="20" color="var(--color-primary)" /></template>
+      </StatsCard>
+      <StatsCard compact title="Activos" help="Integrantes que no han sido desactivados." :value="String(teamStats.active)" :subtitle="`${teamStats.total - teamStats.active} inactivos`" :loading="allTeamQuery.isPending.value">
+        <template #icon><AppIcon icon="lucide:user-check" :size="20" color="#16a34a" /></template>
+      </StatsCard>
+      <StatsCard compact title="Personal propio" :value="String(teamStats.internal)" subtitle="del estudio" :loading="allTeamQuery.isPending.value">
+        <template #icon><AppIcon icon="lucide:hard-hat" :size="20" color="#2563eb" /></template>
+      </StatsCard>
+      <StatsCard compact title="Colaboradores" :value="String(teamStats.external)" subtitle="externos" :loading="allTeamQuery.isPending.value">
+        <template #icon><AppIcon icon="lucide:handshake" :size="20" color="#d97706" /></template>
+      </StatsCard>
+    </div>
+
     <BaseCard padding="none" class="block overflow-hidden">
       <div class="overflow-x-auto">
         <div v-if="isError" class="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
@@ -263,7 +291,7 @@ async function handleExport() {
             :loading="isFetching"
           >
             <template #toolbar>
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0 flex-1 sm:min-w-56">
                 <SearchInput v-model="searchInput" placeholder="Buscar por nombre, email o teléfono..." />
               </div>
               <div class="flex shrink-0 flex-wrap gap-3 sm:flex-nowrap">

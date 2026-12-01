@@ -9,6 +9,7 @@ import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
 import BaseTabs from '@shared/presentation/components/ui/BaseTabs.vue'
+import HelpTooltip from '@shared/presentation/components/ui/HelpTooltip.vue'
 import SectionIntro from '@shared/presentation/components/ui/SectionIntro.vue'
 import type { HelpTooltipItem } from '@shared/presentation/components/ui/HelpTooltip.vue'
 import FormInput from '@shared/presentation/components/forms/FormInput.vue'
@@ -102,53 +103,74 @@ const flowSteps = [
       </BaseCard>
 
       <template v-else>
-        <section class="space-y-3">
-          <SectionIntro
-            title="Etapas del proyecto"
-            subtitle="Nombre con que se muestra cada etapa del ciclo en todo el módulo."
-            help-title="¿Qué se configura aquí?"
-            :help="STAGES_HELP"
-          />
-          <BaseCard padding="none" class="block overflow-hidden">
-            <ol class="divide-y divide-gray-100 dark:divide-gray-800">
-              <li v-for="(s, i) in stages" :key="s.code" class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
-                <div class="flex min-w-0 flex-1 items-center gap-3">
-                  <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-50 text-theme-xs font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
-                    {{ i + 1 }}
-                  </span>
-                  <div class="min-w-0">
-                    <p class="text-theme-xs text-gray-400 dark:text-gray-500">{{ STAGE_HINTS[s.code] ?? s.code }}</p>
-                  </div>
-                </div>
-                <FormInput
-                  v-model="labels[s.code]"
-                  size="sm"
-                  class="sm:w-64"
-                  :aria-label="`Nombre de la etapa ${i + 1}`"
-                  :disabled="!canWrite"
-                  :error="!(labels[s.code] ?? '').trim() ? 'Escriba un nombre' : undefined"
-                />
-              </li>
-            </ol>
-            <div v-if="canWrite" class="flex justify-end gap-2 border-t border-gray-200 p-3 dark:border-gray-800">
-              <BaseButton variant="outline" size="sm" :disabled="!dirty" @click="resetLabels">Descartar cambios</BaseButton>
-              <BaseButton variant="primary" size="sm" icon="lucide:save" :loading="savingStages" :disabled="!dirty || invalid" @click="submitStages">
-                Guardar nombres
-              </BaseButton>
+        <!-- Etapas del proyecto -->
+        <BaseCard padding="none" class="block overflow-hidden">
+          <div class="flex items-center gap-3 border-b border-gray-200 px-5 py-4 dark:border-gray-800">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-50 dark:bg-gray-800">
+              <AppIcon icon="lucide:list-ordered" :size="16" color="var(--color-primary)" />
             </div>
-          </BaseCard>
-        </section>
-
-        <section class="flex items-start gap-3 rounded-2xl border border-gray-200 p-4 dark:border-gray-800">
-          <AppIcon icon="lucide:hard-hat" :size="20" class="mt-0.5 shrink-0 text-brand-500" />
-          <div class="min-w-0 flex-1 text-sm">
-            <p class="font-medium text-gray-800 dark:text-white/90">Responsables de proyecto</p>
-            <p class="text-gray-500 dark:text-gray-400">
-              Se registran en Equipo con sus funciones (diseño, arquitectura, obra, comercial). Es un registro informativo: no tienen acceso al sistema.
-            </p>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-sm font-semibold text-gray-800 dark:text-white/90">Etapas del proyecto</h3>
+              <p class="text-xs text-gray-400 dark:text-gray-500">Nombre con que se muestra cada etapa del ciclo en todo el módulo</p>
+            </div>
+            <HelpTooltip title="¿Qué se configura aquí?" :items="STAGES_HELP" width="w-96" align="end" class="shrink-0" />
           </div>
-          <BaseButton variant="outline" size="sm" :to="`${ARQUITECTURA_BASE_PATH}/equipo`">Ir a Equipo</BaseButton>
-        </section>
+          <div class="hidden items-center gap-3 border-b border-gray-100 bg-gray-50/60 px-5 py-2 text-theme-xs font-medium text-gray-500 sm:flex dark:border-gray-800 dark:bg-white/[0.02] dark:text-gray-400">
+            <span class="flex-1">Qué pasa en la etapa</span>
+            <span class="flex w-64 items-center gap-1">
+              Nombre visible
+              <HelpTooltip
+                :size="13"
+                width="w-64"
+                align="end"
+                text="Escribe cómo quieres llamar a la etapa, ej. «Diseño» en vez de «Anteproyecto». El orden y lo que pasa en cada etapa no cambian."
+              />
+            </span>
+          </div>
+          <ol class="divide-y divide-gray-100 dark:divide-gray-800">
+            <li v-for="(s, i) in stages" :key="s.code" class="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center">
+              <div class="flex min-w-0 flex-1 items-center gap-3">
+                <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-50 text-theme-xs font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+                  {{ i + 1 }}
+                </span>
+                <div class="min-w-0">
+                  <p class="text-theme-xs text-gray-400 dark:text-gray-500">{{ STAGE_HINTS[s.code] ?? s.code }}</p>
+                </div>
+              </div>
+              <FormInput
+                v-model="labels[s.code]"
+                size="sm"
+                class="sm:w-64"
+                :aria-label="`Nombre de la etapa ${i + 1}`"
+                :disabled="!canWrite"
+                :error="!(labels[s.code] ?? '').trim() ? 'Escriba un nombre' : undefined"
+              />
+            </li>
+          </ol>
+          <div v-if="canWrite" class="flex flex-wrap justify-end gap-2 border-t border-gray-200 p-3 dark:border-gray-800">
+            <BaseButton variant="outline" size="sm" class="flex-1 sm:flex-none" :disabled="!dirty" @click="resetLabels">Descartar cambios</BaseButton>
+            <BaseButton variant="primary" size="sm" icon="lucide:save" class="flex-1 sm:flex-none" :loading="savingStages" :disabled="!dirty || invalid" @click="submitStages">
+              Guardar nombres
+            </BaseButton>
+          </div>
+        </BaseCard>
+
+        <!-- Responsables de proyecto -->
+        <BaseCard padding="none" class="block overflow-hidden">
+          <div class="flex flex-wrap items-center gap-3 border-b border-gray-200 px-5 py-4 dark:border-gray-800">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-50 dark:bg-gray-800">
+              <AppIcon icon="lucide:hard-hat" :size="16" color="var(--color-primary)" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-sm font-semibold text-gray-800 dark:text-white/90">Responsables de proyecto</h3>
+              <p class="text-xs text-gray-400 dark:text-gray-500">Se gestionan en Equipo</p>
+            </div>
+            <BaseButton variant="outline" size="sm" class="shrink-0" :to="`${ARQUITECTURA_BASE_PATH}/equipo`">Ir a Equipo</BaseButton>
+          </div>
+          <p class="px-5 py-4 text-sm text-gray-500 dark:text-gray-400">
+            Se registran en Equipo con sus funciones (diseño, arquitectura, obra, comercial). Es un registro informativo: no tienen acceso al sistema.
+          </p>
+        </BaseCard>
 
         <p class="flex items-start gap-2 text-theme-xs text-gray-400 dark:text-gray-500">
           <AppIcon icon="lucide:info" :size="14" class="mt-0.5 shrink-0" />

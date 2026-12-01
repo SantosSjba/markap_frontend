@@ -10,6 +10,7 @@ import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
 import BaseTabs from '@shared/presentation/components/ui/BaseTabs.vue'
 import Badge from '@shared/presentation/components/ui/Badge.vue'
+import HelpTooltip from '@shared/presentation/components/ui/HelpTooltip.vue'
 import IconButton from '@shared/presentation/components/ui/IconButton.vue'
 import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
@@ -112,13 +113,13 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
         <StatsCard compact title="Materiales" :value="String(s.catalogLinks.length)" subtitle="del catálogo">
           <template #icon><AppIcon icon="lucide:layers" :size="20" /></template>
         </StatsCard>
-        <StatsCard compact title="Comprado (catálogo)" :value="purchased.main" :subtitle="purchased.rest || `${s.purchases.length} compras`">
+        <StatsCard compact title="Comprado (catálogo)" help="Suma de todas las compras de catálogo registradas a este proveedor." :value="purchased.main" :subtitle="purchased.rest || `${s.purchases.length} compras`">
           <template #icon><AppIcon icon="lucide:receipt" :size="20" /></template>
         </StatsCard>
-        <StatsCard compact title="En proyectos" :value="`${s.projectItems.length} partidas`" :subtitle="`${projectsCount} proyecto(s)`">
+        <StatsCard compact title="En proyectos" help="Partidas de presupuestos vigentes asignadas a este proveedor, y en cuántos proyectos están." :value="`${s.projectItems.length} partidas`" :subtitle="`${projectsCount} proyecto(s)`">
           <template #icon><AppIcon icon="lucide:folder-kanban" :size="20" /></template>
         </StatsCard>
-        <StatsCard compact title="Saldo por pagar" :value="projectBalance.main" :subtitle="projectBalance.rest || 'en proyectos'">
+        <StatsCard compact title="Saldo por pagar" help="Costo real de sus partidas menos lo ya abonado. Solo cuenta partidas con costo real registrado." :value="projectBalance.main" :subtitle="projectBalance.rest || 'en proyectos'">
           <template #icon><AppIcon icon="lucide:hourglass" :size="20" /></template>
         </StatsCard>
       </div>
@@ -135,10 +136,10 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
       </FormSectionCard>
 
       <div v-else-if="activeTab === 'materiales'" class="space-y-3">
-        <div v-if="canWrite" class="flex justify-end"><BaseButton variant="outline" size="sm" icon="lucide:link" @click="linkOpen = true">Vincular material</BaseButton></div>
+        <div v-if="canWrite" class="flex justify-end"><BaseButton variant="outline" size="sm" icon="lucide:link" class="w-full sm:w-auto" @click="linkOpen = true">Vincular material</BaseButton></div>
         <div class="overflow-x-auto rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <table class="w-full min-w-max border-collapse">
-            <thead class="bg-gray-50 dark:bg-gray-900"><tr><th :class="[th, 'text-left']">Material</th><th :class="[th, 'text-left']">Categoría</th><th :class="[th, 'text-left']">SKU del proveedor</th><th :class="[th, 'w-12']" /></tr></thead>
+            <thead class="bg-gray-50 dark:bg-gray-900"><tr><th :class="[th, 'text-left']">Material</th><th :class="[th, 'text-left']">Categoría</th><th :class="[th, 'text-left']"><span class="inline-flex items-center gap-1">SKU del proveedor <HelpTooltip :size="13" width="w-64" text="Código con el que el proveedor identifica este producto en sus listas y cotizaciones." /></span></th><th :class="[th, 'w-12']" /></tr></thead>
             <tbody>
               <tr v-for="l in s.catalogLinks" :key="l.id" class="hover:bg-gray-50/60 dark:hover:bg-white/[0.02]">
                 <td :class="td"><button type="button" class="text-left" @click="goMaterial(l.catalogMaterialId)"><span class="block font-medium text-gray-800 hover:text-brand-500 dark:text-white/90">{{ l.materialName }}</span><span class="text-xs text-gray-400">{{ l.materialCode }}</span></button></td>
@@ -160,8 +161,8 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
               <td :class="[td, 'whitespace-nowrap text-gray-500']">{{ formatShortDate(p.purchasedAt) }}</td>
               <td :class="td">{{ p.materialName ?? p.notes ?? '—' }}<span v-if="p.materialCode" class="block text-xs text-gray-400">{{ p.materialCode }}</span></td>
               <td :class="[td, 'text-right tabular-nums']">{{ formatQty(p.quantity) }}</td>
-              <td :class="[td, 'text-right tabular-nums']">{{ formatMoney(p.unitPrice, p.currency) }}</td>
-              <td :class="[td, 'text-right font-medium tabular-nums']">{{ formatMoney(p.totalAmount, p.currency) }}</td>
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">{{ formatMoney(p.unitPrice, p.currency) }}</td>
+              <td :class="[td, 'text-right font-medium whitespace-nowrap tabular-nums']">{{ formatMoney(p.totalAmount, p.currency) }}</td>
               <td :class="[td, 'text-gray-500']">{{ p.invoiceRef ?? '—' }}</td>
             </tr>
             <tr v-if="!s.purchases.length"><td colspan="6" class="px-4 py-12 text-center text-sm text-gray-400">Sin compras registradas.</td></tr>
@@ -176,9 +177,9 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
             <tr v-for="i in s.projectItems" :key="i.rowId" class="cursor-pointer hover:bg-gray-50/60 dark:hover:bg-white/[0.02]" @click="goProject(i.project.id)">
               <td :class="[td, 'text-gray-800 dark:text-white/90']">{{ i.description || 'Sin descripción' }}</td>
               <td :class="td"><span class="block text-gray-800 dark:text-white/90">{{ i.project.name }}</span><span class="text-xs text-gray-400">{{ i.project.code }}</span></td>
-              <td :class="[td, 'text-right tabular-nums']">{{ formatMoney(i.cost, i.currency) }}</td>
-              <td :class="[td, 'text-right tabular-nums']">{{ formatMoney(i.actualCost, i.currency) }}</td>
-              <td :class="[td, 'text-right tabular-nums']">{{ formatMoney(i.paid, i.currency) }}</td>
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">{{ formatMoney(i.cost, i.currency) }}</td>
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">{{ formatMoney(i.actualCost, i.currency) }}</td>
+              <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">{{ formatMoney(i.paid, i.currency) }}</td>
               <td :class="td"><Badge :variant="ROW_STATUS[i.status]?.variant ?? 'neutral'">{{ ROW_STATUS[i.status]?.label ?? i.status }}</Badge></td>
             </tr>
             <tr v-if="!s.projectItems.length"><td colspan="6" class="px-4 py-12 text-center text-sm text-gray-400">No tiene partidas asignadas en presupuestos. Asígnelo desde la pestaña Compras del proyecto.</td></tr>
@@ -190,8 +191,8 @@ const td = 'border-b border-gray-100 px-4 py-3 text-sm dark:border-gray-800'
     <SupplierPurchaseModal v-if="s" v-model:open="purchaseOpen" :supplier-id="s.id" />
     <BaseModal v-model="linkOpen" title="Vincular material del catálogo" size="md">
       <div class="space-y-4 p-1">
-        <FormCombobox v-model="linkDraft.materialId" label="Material" placeholder="Buscar material..." :options="linkOptions" empty-text="No quedan materiales por vincular" required />
-        <FormInput v-model="linkDraft.sku" label="SKU del proveedor" placeholder="Opcional" />
+        <FormCombobox v-model="linkDraft.materialId" label="Material" help="Material del catálogo que este proveedor vende. Al vincularlo aparece como proveedor de referencia al presupuestar." placeholder="Buscar material..." :options="linkOptions" empty-text="No quedan materiales por vincular" required />
+        <FormInput v-model="linkDraft.sku" label="SKU del proveedor" help="Código con el que este proveedor identifica el producto en sus listas y cotizaciones. Opcional." placeholder="Opcional" />
       </div>
       <template #footer>
         <div class="flex justify-end gap-2">

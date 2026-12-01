@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import HelpTooltip from '../ui/HelpTooltip.vue'
 import { computed, ref, useId } from 'vue'
 import { ComboboxAnchor, ComboboxInput, ComboboxTrigger, type AcceptableValue } from 'reka-ui'
 import { Combobox, ComboboxContent, ComboboxItem } from '../../ui/combobox'
 import { ChevronDownIcon, LoaderCircleIcon } from '../../icons/layout'
-import { fieldErrorClass, fieldLabelClass } from './field-classes'
+import { fieldErrorClass, fieldHintClass, fieldLabelClass } from './field-classes'
 /**
  * FormCombobox — select con búsqueda (Combobox de Reka UI) con la misma API que FormSelect.
  * Para listas largas (inmuebles, clientes): filtra por texto sin distinguir mayúsculas ni tildes.
@@ -24,7 +25,11 @@ const props = withDefaults(
     options: Option[]
     placeholder?: string
     label?: string
+    /** Ayuda breve junto a la etiqueta: ícono «?» que explica el campo (hover, foco o toque). */
+    help?: string
     error?: string
+    /** Texto corto bajo el campo (información dinámica, p. ej. «Bloqueada…»). */
+    hint?: string
     disabled?: boolean
     loading?: boolean
     required?: boolean
@@ -77,10 +82,13 @@ function onSelect(value: AcceptableValue) {
 
 <template>
   <div role="group" data-slot="field" class="flex w-full flex-col gap-2">
-    <label v-if="label" :for="inputId" :class="fieldLabelClass">
-      {{ label }}
-      <span v-if="required" class="text-error-500">*</span>
-    </label>
+    <div v-if="label" class="flex items-center gap-1.5">
+      <label :for="inputId" :class="fieldLabelClass">
+        {{ label }}
+        <span v-if="required" class="text-error-500">*</span>
+      </label>
+      <HelpTooltip v-if="help" :title="label" :text="help" :size="14" width="w-72" align="start" />
+    </div>
     <Combobox
       :model-value="modelValue ?? undefined"
       ignore-filter
@@ -103,7 +111,7 @@ function onSelect(value: AcceptableValue) {
           :display-value="labelFor"
           :placeholder="loading ? 'Cargando...' : placeholder"
           :aria-invalid="error ? 'true' : undefined"
-          :aria-describedby="error ? messageId : undefined"
+          :aria-describedby="error || hint ? messageId : undefined"
           :disabled="disabled || loading"
           class="h-full min-w-0 flex-1 rounded-[10px] border-0 bg-transparent ps-4 text-sm shadow-none ring-0 focus:ring-0 text-gray-800 outline-hidden placeholder:text-gray-400 disabled:cursor-not-allowed dark:text-white/90 dark:placeholder:text-gray-500"
         />
@@ -138,5 +146,6 @@ function onSelect(value: AcceptableValue) {
       </ComboboxContent>
     </Combobox>
     <p v-if="error" :id="messageId" role="alert" :class="fieldErrorClass">{{ error }}</p>
+    <p v-else-if="hint" :id="messageId" :class="fieldHintClass">{{ hint }}</p>
   </div>
 </template>

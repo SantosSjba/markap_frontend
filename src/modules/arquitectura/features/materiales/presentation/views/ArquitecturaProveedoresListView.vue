@@ -51,9 +51,9 @@ const purchased = computed(() => splitCurrencyTotals(stats.value?.purchasedThisM
 const columns = [
   { key: 'supplier', label: 'Proveedor', align: 'left' as const },
   { key: 'contact', label: 'Contacto', align: 'left' as const },
-  { key: 'materials', label: 'Materiales', align: 'left' as const },
-  { key: 'projects', label: 'En proyectos', align: 'left' as const },
-  { key: 'last', label: 'Última compra', align: 'left' as const },
+  { key: 'materials', label: 'Materiales', align: 'left' as const, help: 'Cuántos materiales del catálogo tiene vinculados.' },
+  { key: 'projects', label: 'En proyectos', align: 'left' as const, help: 'Partidas de presupuestos vigentes que tienen asignado a este proveedor.' },
+  { key: 'last', label: 'Última compra', align: 'left' as const, help: 'Fecha de la compra de catálogo más reciente registrada a este proveedor.' },
   { key: 'actions', label: '', align: 'right' as const },
 ]
 const asRow = (r: unknown) => r as ArquitecturaSupplierListItem
@@ -87,17 +87,17 @@ const actionsFor = (s: ArquitecturaSupplierListItem) => {
       </template>
     </PageHeader>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <StatsCard compact title="Proveedores" :value="String(stats?.total ?? 0)" subtitle="registrados" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:truck" :size="20" color="var(--color-primary)" /></template>
       </StatsCard>
-      <StatsCard compact title="Con materiales" :value="String(stats?.withMaterials ?? 0)" subtitle="del catálogo" :loading="statsQuery.isPending.value">
+      <StatsCard compact title="Con materiales" help="Proveedores con al menos un material del catálogo vinculado." :value="String(stats?.withMaterials ?? 0)" subtitle="del catálogo" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:layers" :size="20" color="#2563eb" /></template>
       </StatsCard>
-      <StatsCard compact title="En proyectos" :value="String(stats?.withProjects ?? 0)" subtitle="con partidas asignadas" :loading="statsQuery.isPending.value">
+      <StatsCard compact title="En proyectos" help="Proveedores asignados a alguna partida de un presupuesto vigente." :value="String(stats?.withProjects ?? 0)" subtitle="con partidas asignadas" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:folder-kanban" :size="20" color="#16a34a" /></template>
       </StatsCard>
-      <StatsCard compact title="Comprado este mes" :value="purchased.main" :subtitle="purchased.rest || 'compras de catálogo'" :loading="statsQuery.isPending.value">
+      <StatsCard compact title="Comprado este mes" help="Suma de las compras de catálogo registradas a proveedores desde el día 1 de este mes." :value="purchased.main" :subtitle="purchased.rest || 'compras de catálogo'" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:shopping-cart" :size="20" color="#ca8a04" /></template>
       </StatsCard>
     </div>
@@ -110,7 +110,7 @@ const actionsFor = (s: ArquitecturaSupplierListItem) => {
       <template v-else>
         <DataTable :columns="columns" :data="rows" row-key="id" :loading="isLoading || isFetching" empty-text="No hay proveedores con esa búsqueda.">
           <template #toolbar>
-            <div class="min-w-0 flex-1"><SearchInput v-model="searchInput" placeholder="Buscar por razón social, RUC, contacto o email..." /></div>
+            <div class="min-w-0 flex-1 sm:min-w-56"><SearchInput v-model="searchInput" placeholder="Buscar por razón social, RUC, contacto o email..." /></div>
           </template>
           <template #row="{ row }">
             <td class="px-4 py-3">

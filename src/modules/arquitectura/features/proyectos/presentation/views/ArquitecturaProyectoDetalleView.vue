@@ -141,23 +141,24 @@ const goCalendar = () => router.push({ path: `${ARQUITECTURA_BASE_PATH}/cronogra
     </div>
 
     <div v-else class="space-y-6">
-      <!-- ── Cifras clave ── -->
+      <!-- Se mantiene 1 columna en móvil: los montos largos se truncarían en 2 columnas. -->
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatsCard compact title="Presupuesto" :value="formatMoney(budgetTotal, currency)" :subtitle="budgetSubtitle" :loading="budgetLoading">
+        <StatsCard compact title="Presupuesto" help="Total del presupuesto vigente, con IGV. Si aún no hay presupuesto, se muestra el monto estimado." :value="formatMoney(budgetTotal, currency)" :subtitle="budgetSubtitle" :loading="budgetLoading">
           <template #icon><AppIcon icon="lucide:file-spreadsheet" :size="20" /></template>
         </StatsCard>
-        <StatsCard compact title="Cobrado" :value="formatMoney(paid, currency)" :subtitle="paidPct">
+        <StatsCard compact title="Cobrado" help="Pagos del cliente ya confirmados. Los cobros programados no se suman hasta confirmarse." :value="formatMoney(paid, currency)" :subtitle="paidPct">
           <template #icon><AppIcon icon="lucide:wallet" :size="20" /></template>
         </StatsCard>
         <StatsCard
           compact
           :title="pending != null && pending < 0 ? 'Saldo a favor' : 'Por cobrar'"
+          help="Presupuesto total menos lo ya cobrado. Si sale «Saldo a favor», el cliente pagó más que el presupuesto."
           :value="formatMoney(pending != null ? Math.abs(pending) : null, currency)"
           :subtitle="pending != null && pending < 0 ? 'cobrado de más al cliente' : 'saldo del cliente'"
         >
           <template #icon><AppIcon icon="lucide:hourglass" :size="20" /></template>
         </StatsCard>
-        <StatsCard compact title="Avance" :value="`${Math.round(p.progressPct)}%`" :subtitle="`${p.milestones.filter((m) => m.completedAt).length}/${p.milestones.length} hitos`">
+        <StatsCard compact title="Avance" help="Avance global de la obra; se actualiza a mano. Debajo, los hitos cumplidos sobre el total." :value="`${Math.round(p.progressPct)}%`" :subtitle="`${p.milestones.filter((m) => m.completedAt).length}/${p.milestones.length} hitos`">
           <template #icon><AppIcon icon="lucide:gauge" :size="20" /></template>
         </StatsCard>
       </div>

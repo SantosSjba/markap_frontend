@@ -75,13 +75,13 @@ async function submit() {
 <template>
   <BaseModal v-model="open" title="Registrar compra" size="md">
     <div class="grid grid-cols-1 gap-4 p-1 sm:grid-cols-2">
-      <FormCombobox v-model="draft.materialId" class="sm:col-span-2" label="Material del catálogo (opcional)" placeholder="Buscar material..." :options="materialOptions" />
+      <FormCombobox v-model="draft.materialId" class="sm:col-span-2" label="Material del catálogo (opcional)" help="Al elegirlo se proponen su precio y moneda de referencia. Registrar la compra no cambia el stock del catálogo." placeholder="Buscar material..." :options="materialOptions" />
       <FormInput v-model="draft.date" type="date" label="Fecha" required />
-      <FormInput v-model="draft.invoiceRef" label="Factura / comprobante" placeholder="F001-123" />
+      <FormInput v-model="draft.invoiceRef" label="Factura / comprobante" help="Serie y número del comprobante del proveedor, para ubicarlo después. Ej.: F001-123." placeholder="F001-123" />
       <FormInput v-model="draft.quantity" type="number" inputmode="decimal" label="Cantidad" required />
-      <FormInput v-model="draft.unitPrice" type="number" inputmode="decimal" label="Precio unitario" :error="error" required />
+      <FormInput v-model="draft.unitPrice" type="number" inputmode="decimal" label="Precio unitario" help="Precio pagado por 1 unidad. El total se calcula como cantidad × precio unitario." :error="error" required />
       <FormSelect v-model="draft.currency" label="Moneda" :options="currencyOptions" />
-      <div class="flex flex-col justify-end"><p class="text-theme-xs text-gray-400">Total</p><p class="text-lg font-bold text-brand-500">{{ total }}</p></div>
+      <div class="flex flex-col justify-end"><p class="text-theme-xs text-gray-400">Total</p><p class="text-lg font-bold whitespace-nowrap tabular-nums text-brand-500">{{ total }}</p></div>
       <FormInput v-model="draft.notes" class="sm:col-span-2" label="Notas" placeholder="Opcional" />
     </div>
     <template #footer>

@@ -6,6 +6,8 @@ import type {
   ProduccionProductionStageDTO,
   ProduccionUnitDTO,
   ProduccionNumberingSeriesDTO,
+  ProduccionDocumentTypeDTO,
+  ProduccionPaymentMethodDTO,
 } from '../config.types'
 export interface ProduccionConfigRepository {
   bootstrap(): Promise<ProduccionConfigBootstrap>
@@ -20,6 +22,8 @@ export interface ProduccionConfigRepository {
     stages: ProduccionProductionStageDTO[],
   ): Promise<ProduccionProductionStageDTO[]>
   replaceUnits(units: ProduccionUnitDTO[]): Promise<ProduccionUnitDTO[]>
+  replaceDocumentTypes(rows: ProduccionDocumentTypeDTO[]): Promise<ProduccionDocumentTypeDTO[]>
+  replacePaymentMethods(rows: ProduccionPaymentMethodDTO[]): Promise<ProduccionPaymentMethodDTO[]>
   patchNumbering(
     seriesKey: string,
     body: { prefix?: string; lastNumber?: number; padLength?: number; includeYear?: boolean },

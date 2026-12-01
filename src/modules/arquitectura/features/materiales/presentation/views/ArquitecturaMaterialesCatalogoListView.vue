@@ -63,9 +63,9 @@ const stockOptions = [
 const columns = [
   { key: 'material', label: 'Material o producto', align: 'left' as const },
   { key: 'category', label: 'Categoría', align: 'left' as const },
-  { key: 'price', label: 'Precio ref.', align: 'right' as const },
-  { key: 'stock', label: 'Stock', align: 'right' as const },
-  { key: 'suppliers', label: 'Proveedores', align: 'left' as const },
+  { key: 'price', label: 'Precio ref.', align: 'right' as const, help: 'Precio por unidad que se sugiere como costo al agregarlo a un presupuesto.' },
+  { key: 'stock', label: 'Stock', align: 'right' as const, help: 'Cantidad disponible en almacén. Se actualiza a mano; en rojo si está en cero.' },
+  { key: 'suppliers', label: 'Proveedores', align: 'left' as const, help: 'Cuántos proveedores tienen vinculado este material.' },
   { key: 'actions', label: '', align: 'right' as const },
 ]
 const asRow = (r: unknown) => r as ArquitecturaCatalogMaterialListItem
@@ -93,23 +93,23 @@ const actionsFor = (m: ArquitecturaCatalogMaterialListItem) => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader title="Catálogo de materiales y productos" subtitle="Referencias reutilizables para presupuestar; cada proyecto conserva sus propios costos. Los servicios y trabajos completos también se pueden escribir directamente en el presupuesto.">
+    <PageHeader title="Catálogo de materiales y productos" subtitle="Materiales y productos de referencia para presupuestar">
       <template #actions>
         <BaseButton v-if="canWrite" variant="primary" icon="lucide:plus" class="w-full justify-center sm:w-auto" @click="router.push(`${base}/nuevo`)">Nuevo material o producto</BaseButton>
       </template>
     </PageHeader>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard compact title="Materiales y productos" :value="String(stats?.total ?? 0)" subtitle="en el catálogo" :loading="statsQuery.isPending.value">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatsCard compact title="Materiales" :value="String(stats?.total ?? 0)" subtitle="en el catálogo" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:layers" :size="20" color="var(--color-primary)" /></template>
       </StatsCard>
       <StatsCard compact title="Categorías" :value="String(stats?.categories.length ?? 0)" subtitle="distintas" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:tags" :size="20" color="#2563eb" /></template>
       </StatsCard>
-      <StatsCard compact title="Sin stock" :value="String(stats?.outOfStock ?? 0)" subtitle="por reponer" :loading="statsQuery.isPending.value">
+      <StatsCard compact title="Sin stock" help="Materiales con stock en cero o menos. El stock se actualiza a mano en cada material." :value="String(stats?.outOfStock ?? 0)" subtitle="por reponer" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:package-x" :size="20" color="#dc2626" /></template>
       </StatsCard>
-      <StatsCard compact title="Sin proveedor" :value="String(stats?.withoutSupplier ?? 0)" subtitle="sin vincular" :loading="statsQuery.isPending.value">
+      <StatsCard compact title="Sin proveedor" help="Materiales que aún no tienen ningún proveedor vinculado." :value="String(stats?.withoutSupplier ?? 0)" subtitle="sin vincular" :loading="statsQuery.isPending.value">
         <template #icon><AppIcon icon="lucide:unlink" :size="20" color="#d97706" /></template>
       </StatsCard>
     </div>
@@ -122,7 +122,7 @@ const actionsFor = (m: ArquitecturaCatalogMaterialListItem) => {
       <template v-else>
         <DataTable :columns="columns" :data="rows" row-key="id" :loading="isLoading || isFetching" empty-text="No hay materiales ni productos con estos filtros.">
           <template #toolbar>
-            <div class="min-w-0 flex-1"><SearchInput v-model="searchInput" placeholder="Buscar por código, nombre, marca o categoría..." /></div>
+            <div class="min-w-0 flex-1 sm:min-w-56"><SearchInput v-model="searchInput" placeholder="Buscar por código, nombre, marca o categoría..." /></div>
             <div class="flex shrink-0 flex-wrap gap-3 sm:flex-nowrap">
               <div class="w-full min-w-0 sm:w-[190px]"><FormSelect v-model="filterCategory" :options="categoryOptions" /></div>
               <div class="w-full min-w-0 sm:w-[150px]"><FormSelect v-model="filterStock" :options="stockOptions" /></div>
@@ -137,7 +137,7 @@ const actionsFor = (m: ArquitecturaCatalogMaterialListItem) => {
             </td>
             <td class="px-4 py-3"><Badge variant="neutral">{{ asRow(row).category }}</Badge></td>
             <td class="px-4 py-3 text-right text-sm tabular-nums">
-              <span class="font-medium text-gray-800 dark:text-white/90">{{ formatMoney(asRow(row).price, asRow(row).currency) }}</span>
+              <span class="font-medium whitespace-nowrap text-gray-800 dark:text-white/90">{{ formatMoney(asRow(row).price, asRow(row).currency) }}</span>
               <span class="block text-xs text-gray-400">por {{ asRow(row).unit }}</span>
             </td>
             <td class="px-4 py-3 text-right text-sm tabular-nums">

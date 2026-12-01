@@ -8,6 +8,7 @@ import { invalidateModuleQueries } from '@shared/utils/invalidateModuleQueries'
 import { PRODUCCION_APP_SLUG } from '../../../../config/app.constants'
 import type {
   CreateProduccionFurniturePayload,
+  FurnitureCostingQuery,
   ListProduccionFurnitureParams,
   UpdateProduccionFurniturePayload,
 } from '../../domain/catalog.types'
@@ -16,6 +17,8 @@ export const produccionCatalogKeys = {
   list: (p: ListProduccionFurnitureParams) => [...produccionCatalogKeys.all, 'list', p] as const,
   stats: () => [...produccionCatalogKeys.all, 'stats'] as const,
   detail: (id: string) => [...produccionCatalogKeys.all, 'detail', id] as const,
+  costing: (id: string, q: FurnitureCostingQuery) =>
+    [...produccionCatalogKeys.all, 'costing', id, q] as const,
 }
 
 export function useProduccionCatalogList(params: Ref<ListProduccionFurnitureParams>) {
@@ -84,6 +87,36 @@ export function useDeleteProduccionCatalogItem() {
     },
     onError: (err) => {
       void markapAlert.toast.error('No se pudo eliminar', getApiErrorMessage(err))
+    },
+  })
+}
+
+/** Costeo con precio sugerido; se desactiva (`enabled`) mientras el formulario no sea válido. */
+export function useProduccionFurnitureCostingPreview(
+  id: Ref<string> | string,
+  query: Ref<FurnitureCostingQuery>,
+  enabled: Ref<boolean> | boolean = true,
+) {
+  const repo = useService(repoKey)
+  return useQuery({
+    queryKey: computed(() => produccionCatalogKeys.costing(unref(id), query.value)),
+    queryFn: () => repo.getCosting(unref(id), query.value),
+    enabled: computed(() => !!unref(id) && unref(enabled)),
+    retry: false,
+  })
+}
+
+export function usePromoteProduccionCatalogItem() {
+  const repo = useService(repoKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, category }: { id: string; category: string }) => repo.promote(id, category),
+    onSuccess: async () => {
+      await invalidateModuleQueries(qc, 'produccion')
+      void markapAlert.toast.success('Mueble guardado en el catálogo')
+    },
+    onError: (err) => {
+      void markapAlert.toast.error('No se pudo guardar en el catálogo', getApiErrorMessage(err))
     },
   })
 }

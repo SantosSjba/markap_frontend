@@ -110,6 +110,8 @@ import { interiorProjectsRepositoryKey as interiorismoProyectosKey } from '@modu
 import { interiorProjectsApiRepository as interiorismoProyectosAdapter } from '@modules/interiorismo/features/proyectos/infrastructure/projects.api.repository'
 import { interiorReportesRepositoryKey as interiorismoReportesKey } from '@modules/interiorismo/features/reportes/application/ports/reportes.port'
 import { interiorReportesApiRepository as interiorismoReportesAdapter } from '@modules/interiorismo/features/reportes/infrastructure/repositories/reportes.api.repository'
+import { produccionCalendarRepositoryKey as produccionCalendarioKey } from '@modules/produccion/features/calendario/application/ports/calendar.port'
+import { produccionCalendarApi as produccionCalendarioAdapter } from '@modules/produccion/features/calendario/infrastructure/calendar.api.repository'
 import { produccionCatalogRepositoryKey as produccionCatalogoKey } from '@modules/produccion/features/catalogo/application/ports/catalog.port'
 import { produccionCatalogApiRepository as produccionCatalogoAdapter } from '@modules/produccion/features/catalogo/infrastructure/catalog.api.repository'
 import { produccionClientsRepositoryKey as produccionClientesKey } from '@modules/produccion/features/clientes/application/ports/clients.port'
@@ -120,6 +122,8 @@ import { produccionConfigRepositoryKey as produccionConfiguracionKey } from '@mo
 import { produccionConfigApiRepository as produccionConfiguracionAdapter } from '@modules/produccion/features/configuracion/infrastructure/repositories/produccion-config.api.repository'
 import { produccionCostsRepositoryKey as produccionCostosKey } from '@modules/produccion/features/costos/application/ports/costs.port'
 import { produccionCostsApi as produccionCostosAdapter } from '@modules/produccion/features/costos/infrastructure/costs.api.repository'
+import { produccionDocumentsRepositoryKey as produccionDocumentosKey } from '@modules/produccion/features/documentos/application/ports/documents.port'
+import { produccionDocumentsApi as produccionDocumentosAdapter } from '@modules/produccion/features/documentos/infrastructure/documents.api.repository'
 import { produccionInventoryRepositoryKey as produccionInventarioKey } from '@modules/produccion/features/inventario/application/ports/inventory.port'
 import { produccionInventoryApi as produccionInventarioAdapter } from '@modules/produccion/features/inventario/infrastructure/inventory.api.repository'
 import { produccionReportesRepositoryKey as produccionReportesKey } from '@modules/produccion/features/reportes/application/ports/reportes.port'
@@ -221,11 +225,13 @@ export function installRepositories(app: App): void {
   provideService(app, interiorismoProyectoPresupuestoKey, interiorismoProyectoPresupuestoAdapter)
   provideService(app, interiorismoProyectosKey, interiorismoProyectosAdapter)
   provideService(app, interiorismoReportesKey, interiorismoReportesAdapter)
+  provideService(app, produccionCalendarioKey, produccionCalendarioAdapter)
   provideService(app, produccionCatalogoKey, produccionCatalogoAdapter)
   provideService(app, produccionClientesKey, produccionClientesAdapter)
   provideService(app, produccionComprasKey, produccionComprasAdapter)
   provideService(app, produccionConfiguracionKey, produccionConfiguracionAdapter)
   provideService(app, produccionCostosKey, produccionCostosAdapter)
+  provideService(app, produccionDocumentosKey, produccionDocumentosAdapter)
   provideService(app, produccionInventarioKey, produccionInventarioAdapter)
   provideService(app, produccionReportesKey, produccionReportesAdapter)
   provideService(app, produccionTallerKey, produccionTallerAdapter)

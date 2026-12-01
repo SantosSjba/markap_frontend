@@ -89,11 +89,11 @@ const onSubmit = handleSubmit(async (v) => {
   <BaseModal v-model="open" :title="task ? 'Editar tarea' : 'Nueva tarea'" size="lg">
     <form :id="FORM_ID" class="grid grid-cols-1 gap-4 sm:grid-cols-2" @submit.prevent="onSubmit">
       <FormInput v-bind="binds.title" label="Tarea" placeholder="Ej. Vaciado de losa del segundo nivel" required class="sm:col-span-2" />
-      <FormSelect v-bind="binds.phase" label="Fase" :options="phaseOptions" required />
-      <FormSelect v-bind="binds.kanbanStatus" label="Estado" :options="statusOptions" required />
-      <FormInput v-bind="binds.plannedStart" type="date" label="Inicio planificado" />
-      <FormInput v-bind="binds.plannedEnd" type="date" label="Fin planificado" />
-      <FormInput v-bind="binds.progressPct" type="number" label="Avance (%)" />
+      <FormSelect v-bind="binds.phase" label="Fase" help="Etapa de la obra a la que pertenece la tarea: diseño, compras, construcción o acabados. Sirve para filtrar las tareas." :options="phaseOptions" required />
+      <FormSelect v-bind="binds.kanbanStatus" label="Estado" help="Columna del tablero. Al marcarla «Hecho» el avance queda en 100 %. «Bloqueado» si algo impide seguir." :options="statusOptions" required />
+      <FormInput v-bind="binds.plannedStart" type="date" label="Inicio planificado" help="Fecha prevista para empezar. Con las fechas, la tarea aparece como barra en el Gantt." />
+      <FormInput v-bind="binds.plannedEnd" type="date" label="Fin planificado" help="Fecha prevista para terminar. Si pasa sin estar «Hecho», la tarea se cuenta como atrasada." />
+      <FormInput v-bind="binds.progressPct" type="number" label="Avance (%)" help="Cuánto de la tarea ya está hecho, de 0 a 100. Ej.: 40. Se usa para sugerir el avance de la obra." />
       <FormTextarea v-bind="binds.description" label="Detalle" :rows="2" class="sm:col-span-2" />
     </form>
     <template #footer>

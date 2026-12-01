@@ -52,6 +52,21 @@ const columns = computed<SheetColumnKey[]>(() => {
   const base = saved?.length ? saved : defaultColumns(header.value.marginMode, header.value.igvMode)
   return SHEET_COLUMNS.map((c) => c.key).filter((k) => base.includes(k) && allowedColumns.value.includes(k))
 })
+/** Ayuda de cada columna (globo «?» junto al título, como en Compras) */
+const COLUMN_HELP: Partial<Record<string, string>> = {
+  code: 'Número de la fila. Se arma solo (1, 1.1, 1.2…) según el orden; también puede escribir uno propio, como «A».',
+  description: 'Nombre del grupo (nivel, ambiente) o de la partida: el trabajo o material que se cotiza.',
+  unit: 'Unidad en que se mide la partida: m², ml, und, glb, etc.',
+  quantity: 'Cantidad de la partida en su unidad. Ej.: 45.5 m². Costo = metrado × P.U.',
+  unitPrice: 'Precio unitario: cuánto cuesta 1 unidad (sin utilidad ni IGV). Acepta fórmulas como =95*2.',
+  cost: 'Metrado × P.U. Si escribe un monto, ese reemplaza el cálculo (se ve en naranja); vacíe la celda para volver.',
+  actualCost: 'Lo que realmente costó la partida. Se compara con el costo presupuestado; es la misma cifra de Compras.',
+  utilityPct: 'Ganancia de esta partida. Vacío usa el % general de arriba; escriba otro solo si esta partida es distinta.',
+  igv: 'Marque la casilla en las partidas que llevan IGV; se calcula con el % de IGV de arriba.',
+  price: 'Precio al cliente de la partida: costo + utilidad (+ IGV si lo lleva).',
+  status: 'Paso de la compra: Pendiente, Cotizado, Comprado u Obsequio. Es el mismo estado de la pestaña Compras.',
+}
+
 const headCells = computed(() => [
   ...(columns.value.includes('code') ? [SHEET_COLUMNS[0]!] : []),
   { key: 'description', label: 'Descripción', width: '', align: 'left' as const },
@@ -283,7 +298,7 @@ const activate = useActivateBudgetVersion(projectIdRef)
       <p class="max-w-md text-sm text-gray-500 dark:text-gray-400">
         Cree un grupo (por ejemplo «PRIMER NIVEL» o «Sala») y agregue partidas fila por fila, o importe su Excel.
       </p>
-      <div v-if="canWrite" class="flex flex-wrap justify-center gap-2">
+      <div v-if="canWrite" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
         <BaseButton variant="primary" size="sm" icon="lucide:folder-plus" @click="appendRow('GROUP')">Agregar grupo</BaseButton>
         <BaseButton variant="outline" size="sm" icon="lucide:plus" @click="appendRow('ITEM')">Agregar partida</BaseButton>
         <BaseButton variant="outline" size="sm" icon="lucide:upload" @click="importOpen = true">Importar Excel</BaseButton>
@@ -298,14 +313,16 @@ const activate = useActivateBudgetVersion(projectIdRef)
               <th
                 v-for="c in headCells"
                 :key="c.key"
-                :title="'hint' in c ? c.hint : undefined"
                 :class="[
                   'border-b border-gray-200 px-3 py-2.5 text-theme-xs font-medium tracking-wide whitespace-nowrap text-gray-500 uppercase dark:border-gray-800 dark:text-gray-400',
                   c.width,
                   c.align === 'right' ? 'text-right' : 'text-left',
                 ]"
               >
-                {{ c.key === 'price' && header.igvMode === 'PER_LINE' ? 'Precio (inc. IGV)' : c.label }}
+                <span :class="['inline-flex items-center gap-1', c.align === 'right' && 'flex-row-reverse']">
+                  {{ c.key === 'price' && header.igvMode === 'PER_LINE' ? 'Precio (inc. IGV)' : c.label }}
+                  <HelpTooltip v-if="COLUMN_HELP[c.key]" :text="COLUMN_HELP[c.key]" :size="13" width="w-64" />
+                </span>
               </th>
               <th class="w-20 border-b border-gray-200 dark:border-gray-800" />
             </tr>
@@ -340,10 +357,10 @@ const activate = useActivateBudgetVersion(projectIdRef)
       </div>
 
       <div v-if="canWrite" class="flex flex-wrap items-center gap-2">
-        <BaseButton variant="outline" size="sm" icon="lucide:plus" @click="appendRow('ITEM')">Partida</BaseButton>
-        <BaseButton variant="outline" size="sm" icon="lucide:folder-plus" @click="appendRow('GROUP')">Grupo</BaseButton>
-        <BaseButton variant="ghost" size="sm" icon="lucide:sticky-note" @click="appendRow('NOTE')">Nota</BaseButton>
-        <span class="ms-auto flex items-center gap-1.5 text-theme-xs text-gray-400 dark:text-gray-500">
+        <BaseButton variant="outline" size="sm" icon="lucide:plus" class="flex-1 sm:flex-none" @click="appendRow('ITEM')">Partida</BaseButton>
+        <BaseButton variant="outline" size="sm" icon="lucide:folder-plus" class="flex-1 sm:flex-none" @click="appendRow('GROUP')">Grupo</BaseButton>
+        <BaseButton variant="ghost" size="sm" icon="lucide:sticky-note" class="flex-1 sm:flex-none" @click="appendRow('NOTE')">Nota</BaseButton>
+        <span class="flex w-full items-center justify-end sm:ms-auto sm:w-auto gap-1.5 text-theme-xs text-gray-400 dark:text-gray-500">
           Atajos de teclado
           <HelpTooltip
             title="Atajos de la hoja"

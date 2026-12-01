@@ -8,6 +8,8 @@ import type {
   ProduccionProductionStageDTO,
   ProduccionUnitDTO,
   ProduccionNumberingSeriesDTO,
+  ProduccionDocumentTypeDTO,
+  ProduccionPaymentMethodDTO,
 } from '../../domain/config.types'
 import type { ProduccionConfigRepository } from '../../domain/repositories/produccion-config.repository'
 const scope = { applicationSlug: PRODUCCION_CONFIG_APP_SLUG } as const
@@ -55,6 +57,20 @@ export const produccionConfigApiRepository: ProduccionConfigRepository = {
   replaceUnits: (units) =>
     apiClient
       .put<ProduccionUnitDTO[]>(`/produccion-config/units?${qs({ ...scope })}`, { units })
+      .then((r) => r.data),
+
+  replaceDocumentTypes: (documentTypes) =>
+    apiClient
+      .put<
+        ProduccionDocumentTypeDTO[]
+      >(`/produccion-config/document-types?${qs({ ...scope })}`, { documentTypes })
+      .then((r) => r.data),
+
+  replacePaymentMethods: (paymentMethods) =>
+    apiClient
+      .put<
+        ProduccionPaymentMethodDTO[]
+      >(`/produccion-config/payment-methods?${qs({ ...scope })}`, { paymentMethods })
       .then((r) => r.data),
 
   patchNumbering: (seriesKey, body) =>

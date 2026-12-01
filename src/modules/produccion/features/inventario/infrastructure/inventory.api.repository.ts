@@ -8,7 +8,9 @@ import type {
   ListMovementsParams,
   ProduccionInventoryStats,
   ProduccionMaterial,
+  ProduccionMaterialSupplier,
   ProduccionStockMovement,
+  ProduccionStockOperationResult,
   UpdateMaterialPayload,
 } from '../domain/inventory.types'
 const MATERIALS_BASE = '/produccion-materials'
@@ -34,6 +36,9 @@ function movementsQuery(params: ListMovementsParams = {}) {
   if (params.materialId) sp.set('materialId', params.materialId)
   if (params.movementType) sp.set('movementType', params.movementType)
   if (params.search) sp.set('search', params.search)
+  if (params.sourceType) sp.set('sourceType', params.sourceType)
+  if (params.from) sp.set('from', params.from)
+  if (params.to) sp.set('to', params.to)
   return sp.toString()
 }
 
@@ -56,6 +61,13 @@ export const produccionInventoryApi: ProduccionInventoryRepository = {
   getMaterial: (id: string) =>
     apiClient
       .get<ProduccionMaterial>(`${MATERIALS_BASE}/${id}`, {
+        params: { applicationSlug: PRODUCCION_APP_SLUG },
+      })
+      .then((r) => r.data),
+
+  getMaterialSuppliers: (id: string) =>
+    apiClient
+      .get<ProduccionMaterialSupplier[]>(`${MATERIALS_BASE}/${id}/suppliers`, {
         params: { applicationSlug: PRODUCCION_APP_SLUG },
       })
       .then((r) => r.data),
@@ -89,7 +101,7 @@ export const produccionInventoryApi: ProduccionInventoryRepository = {
 
   createMovement: (payload: CreateMovementPayload) =>
     apiClient
-      .post<ProduccionStockMovement>(MOVEMENTS_BASE, payload, {
+      .post<ProduccionStockOperationResult>(MOVEMENTS_BASE, payload, {
         params: { applicationSlug: PRODUCCION_APP_SLUG },
       })
       .then((r) => r.data),

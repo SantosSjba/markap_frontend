@@ -33,8 +33,8 @@ const HELP: HelpTooltipItem[] = [
 const filter = ref<'OPEN' | 'ALL'>('OPEN')
 const openCount = computed(() => props.incidents.filter((i) => i.status !== 'CLOSED').length)
 const tabs = computed(() => [
-  { id: 'OPEN' as const, label: `Abiertas · ${openCount.value}` },
-  { id: 'ALL' as const, label: `Todas · ${props.incidents.length}` },
+  { id: 'OPEN' as const, label: `Abiertas · ${openCount.value}`, icon: 'lucide:triangle-alert' },
+  { id: 'ALL' as const, label: `Todas · ${props.incidents.length}`, icon: 'lucide:list' },
 ])
 const rows = computed(() =>
   [...props.incidents].filter((i) => filter.value === 'ALL' || i.status !== 'CLOSED').sort((a, b) => b.reportedAt.localeCompare(a.reportedAt)),
@@ -89,8 +89,8 @@ const onSubmit = handleSubmit(async (v) => {
 
 const columns = [
   { key: 'title', label: 'Incidencia' },
-  { key: 'severity', label: 'Severidad' },
-  { key: 'status', label: 'Estado' },
+  { key: 'severity', label: 'Severidad', help: 'Baja, Media o Alta según cuánto afecta la entrega o el costo.' },
+  { key: 'status', label: 'Estado', help: 'Abierta → En curso (se está resolviendo) → Cerrada. Una cerrada se puede reabrir.' },
   { key: 'reportedAt', label: 'Reportada' },
   { key: 'actions', label: '', align: 'right' as const },
 ]
@@ -100,9 +100,9 @@ const asInc = (row: unknown) => row as ArquitecturaExecutionIncidentDto
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center gap-3">
-      <BaseTabs v-model="filter" :tabs="tabs" variant="segmented" />
+      <div class="max-w-full overflow-x-auto"><BaseTabs v-model="filter" :tabs="tabs" variant="segmented" /></div>
       <HelpTooltip title="Incidencias de obra" :items="HELP" width="w-80" />
-      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" class="sm:ml-auto" @click="openForm">Registrar incidencia</BaseButton>
+      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" class="w-full sm:ml-auto sm:w-auto" @click="openForm">Registrar incidencia</BaseButton>
     </div>
     <div class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
       <DataTable :columns="columns" :data="rows" row-key="id" :empty-text="filter === 'OPEN' ? 'Sin incidencias abiertas.' : 'Sin incidencias registradas.'">
@@ -126,7 +126,7 @@ const asInc = (row: unknown) => row as ArquitecturaExecutionIncidentDto
       <form :id="FORM_ID" class="space-y-4" @submit.prevent="onSubmit">
         <FormInput v-bind="binds.title" label="Incidencia" placeholder="Ej. Cota de plano no coincide con obra" required />
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormSelect v-bind="binds.severity" label="Severidad" :options="severityOptions" required />
+          <FormSelect v-bind="binds.severity" label="Severidad" help="Cuánto afecta la entrega o el costo: Baja (detalle menor), Media o Alta (detiene o encarece la obra)." :options="severityOptions" required />
           <FormInput v-bind="binds.reportedAt" type="date" label="Fecha" required />
         </div>
         <FormTextarea v-bind="binds.description" label="Detalle" :rows="3" />

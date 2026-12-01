@@ -37,7 +37,8 @@ withDefaults(
   <section
     class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3"
   >
-    <div class="flex items-start justify-between gap-3 px-6 py-5">
+    <!-- Móvil: si hay acciones, bajan a su propia fila a todo el ancho (no aprietan el título). -->
+    <div class="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:flex-nowrap sm:px-6 sm:py-5">
       <div
         v-if="showIcon && icon"
         class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/10"
@@ -53,7 +54,10 @@ withDefaults(
           {{ subtitle }}
         </p>
       </div>
-      <div v-if="$slots.actions" class="shrink-0">
+      <div
+        v-if="$slots.actions"
+        class="w-full shrink-0 sm:w-auto max-sm:[&>*]:w-full max-sm:[&_button:not([aria-label])]:grow max-sm:[&_button:not([aria-label])]:justify-center"
+      >
         <slot name="actions" />
       </div>
     </div>

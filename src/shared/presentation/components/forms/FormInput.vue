@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '../ui/HelpTooltip.vue'
 import { ref, useSlots, useAttrs, computed, useId } from 'vue'
 import { EyeCloseIcon, EyeIcon } from '../../icons/layout'
 import { cn } from '../../utils/cn'
@@ -13,6 +14,8 @@ interface Props {
   type?: 'text' | 'email' | 'password' | 'number' | 'tel' | 'url' | 'date' | 'time' | 'datetime-local'
   placeholder?: string
   label?: string
+  /** Ayuda breve junto a la etiqueta: ícono «?» que explica el campo (hover, foco o toque). */
+  help?: string
   error?: string
   hint?: string
   disabled?: boolean
@@ -119,10 +122,13 @@ const handleBlur = (event: FocusEvent) => {
 
 <template>
   <div role="group" data-slot="field" :class="['flex w-full min-w-0 flex-col', size === 'default' ? 'gap-2' : 'gap-1']" v-bind="wrapperAttrs">
-    <label v-if="label" :for="inputId" :class="[fieldLabelClass, size !== 'default' && 'text-theme-xs text-gray-500 dark:text-gray-400']">
-      {{ label }}
-      <span v-if="required" class="text-error-500">*</span>
-    </label>
+    <div v-if="label" class="flex items-center gap-1.5">
+      <label :for="inputId" :class="[fieldLabelClass, size !== 'default' && 'text-theme-xs text-gray-500 dark:text-gray-400']">
+        {{ label }}
+        <span v-if="required" class="text-error-500">*</span>
+      </label>
+      <HelpTooltip v-if="help" :title="label" :text="help" :size="14" width="w-72" align="start" />
+    </div>
     <div class="relative w-full">
       <input
         v-bind="inputAttrs"

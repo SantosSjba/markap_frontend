@@ -10,6 +10,8 @@ import type {
   ProduccionMaterialCategoryDTO,
   ProduccionProductionStageDTO,
   ProduccionUnitDTO,
+  ProduccionDocumentTypeDTO,
+  ProduccionPaymentMethodDTO,
 } from '../../domain/config.types'
 export const produccionConfigKeys = {
   root: ['produccion-config'] as const,
@@ -93,6 +95,34 @@ export function useProduccionSaveUnits() {
     onSuccess: async () => {
       await invalidateProduccionConfigCache(qc)
       void markapAlert.toast.success('Unidades actualizadas')
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo guardar', getApiErrorMessage(e)),
+  })
+}
+
+export function useProduccionSaveDocumentTypes() {
+  const produccionConfigRepository = useService(produccionConfigRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (rows: ProduccionDocumentTypeDTO[]) =>
+      produccionConfigRepository.replaceDocumentTypes(rows),
+    onSuccess: async () => {
+      await invalidateProduccionConfigCache(qc)
+      void markapAlert.toast.success('Tipos de documento actualizados')
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo guardar', getApiErrorMessage(e)),
+  })
+}
+
+export function useProduccionSavePaymentMethods() {
+  const produccionConfigRepository = useService(produccionConfigRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (rows: ProduccionPaymentMethodDTO[]) =>
+      produccionConfigRepository.replacePaymentMethods(rows),
+    onSuccess: async () => {
+      await invalidateProduccionConfigCache(qc)
+      void markapAlert.toast.success('Métodos de pago actualizados')
     },
     onError: (e) => void markapAlert.toast.error('No se pudo guardar', getApiErrorMessage(e)),
   })

@@ -109,10 +109,11 @@ const HELP: HelpTooltipItem[] = Object.values(TYPES)
       subtitle="Historial de notas, reuniones y cambios de etapa, del más reciente al más antiguo."
       help-title="¿Qué aparece en la actividad?"
       :help="HELP"
+      class="max-sm:[&>div:last-child]:w-full"
     >
       <template v-if="canWrite" #actions>
-        <BaseButton variant="outline" size="sm" icon="lucide:users" @click="openForm('MEETING')">Reunión</BaseButton>
-        <BaseButton variant="primary" size="sm" icon="lucide:plus" @click="openForm()">Registrar actividad</BaseButton>
+        <BaseButton variant="outline" size="sm" icon="lucide:users" class="flex-1 sm:flex-none" @click="openForm('MEETING')">Reunión</BaseButton>
+        <BaseButton variant="primary" size="sm" icon="lucide:plus" class="flex-1 sm:flex-none" @click="openForm()">Registrar actividad</BaseButton>
       </template>
     </SectionIntro>
     <ol v-if="activities.length" class="relative space-y-5 border-s border-gray-200 ps-7 dark:border-gray-800">
@@ -164,11 +165,11 @@ const HELP: HelpTooltipItem[] = Object.values(TYPES)
         <FormInput
           v-bind="binds.title"
           label="Título"
-          :placeholder="values.activityType === 'MEETING' ? 'Ej. Revisión de propuesta con el cliente' : 'Ej. Cliente pidió cambiar el color del sofá'"
+          :placeholder="values.activityType === 'MEETING' ? 'Ej. Revisión de propuesta con el cliente' : 'Ej. Cliente pidió ampliar la terraza'"
           :error="errors.title"
           required
         />
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormInput v-bind="binds.date" type="date" label="Fecha" :error="errors.date" required />
           <FormInput v-bind="binds.time" type="time" label="Hora" :error="errors.time" required />
         </div>

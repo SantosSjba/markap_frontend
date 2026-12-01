@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '../ui/HelpTooltip.vue'
 import { useId } from 'vue'
 import type { AcceptableValue } from 'reka-ui'
 import { RadioGroup, RadioGroupItem } from '../../ui/radio-group'
@@ -23,6 +24,8 @@ const props = withDefaults(
     modelValue?: string | null
     options: OptionCard[]
     label?: string
+    /** Ayuda breve junto a la etiqueta: ícono «?» que explica el campo (hover, foco o toque). */
+    help?: string
     error?: string
     disabled?: boolean
     /** Columnas desde `sm` (1–4) */
@@ -60,7 +63,10 @@ function onUpdate(value: AcceptableValue) {
 
 <template>
   <div role="group" data-slot="field" class="flex w-full flex-col gap-2">
-    <span v-if="label" :class="fieldLabelClass">{{ label }}</span>
+    <div v-if="label" class="flex items-center gap-1.5">
+      <span :class="fieldLabelClass">{{ label }}</span>
+      <HelpTooltip v-if="help" :title="label" :text="help" :size="14" width="w-72" align="start" />
+    </div>
     <RadioGroup
       :model-value="props.modelValue ?? undefined"
       :disabled="disabled"

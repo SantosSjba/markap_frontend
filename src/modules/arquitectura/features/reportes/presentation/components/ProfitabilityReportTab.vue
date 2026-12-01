@@ -82,17 +82,18 @@ function exportExcel() {
       </template>
     </ReportSectionHeader>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard compact title="Presupuestado" :value="formatCurrencyRounded(totals.budget, currency)" :subtitle="`${rows.length} proyectos vigentes`">
+    <!-- KPI dentro de la tarjeta de la pestaña: una columna en celular para no cortar montos -->
+    <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <StatsCard compact title="Presupuestado" help="Suma del presupuesto vigente (con IGV) de los proyectos no cancelados. Sin presupuesto, se usa el estimado." :value="formatCurrencyRounded(totals.budget, currency)" :subtitle="`${rows.length} proyectos vigentes`">
         <template #icon><AppIcon icon="lucide:file-spreadsheet" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Costo real" :value="formatCurrencyRounded(totals.actual, currency)" subtitle="registrado en Compras">
+      <StatsCard compact title="Costo real" help="Lo que realmente costaron las partidas, según lo registrado en Compras y contrataciones." :value="formatCurrencyRounded(totals.actual, currency)" subtitle="registrado en Compras">
         <template #icon><AppIcon icon="lucide:shopping-cart" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Utilidad estimada" :value="formatCurrencyRounded(totals.utility, currency)" :subtitle="avgMargin != null ? `${avgMargin} % de margen promedio` : 'sin presupuesto'">
+      <StatsCard compact title="Utilidad" help="Ingreso sin IGV menos costo real y costo previsto de lo aún no comprado. El margen es el promedio de los proyectos." :value="formatCurrencyRounded(totals.utility, currency)" :subtitle="avgMargin != null ? `${avgMargin} % de margen promedio` : 'sin presupuesto'">
         <template #icon><AppIcon icon="lucide:trending-up" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Con pérdida" :value="String(negative)" :subtitle="negative ? 'revise sus costos' : 'ningún proyecto'">
+      <StatsCard compact title="Con pérdida" help="Proyectos cuya utilidad estimada sale negativa: cuestan más de lo que se cobra sin IGV." :value="String(negative)" :subtitle="negative ? 'revise sus costos' : 'ningún proyecto'">
         <template #icon><AppIcon icon="lucide:trending-down" :size="20" /></template>
       </StatsCard>
     </div>
@@ -116,8 +117,8 @@ function exportExcel() {
                 {{ p.code }}<span v-if="p.unconverted.length" class="text-warning-600"> · cobros sin tipo de cambio</span>
               </p>
             </TableCell>
-            <TableCell class="px-4 py-3 text-right tabular-nums">{{ formatCurrency(p.budget, currency) }}</TableCell>
-            <TableCell class="px-4 py-3 text-right tabular-nums">{{ formatCurrency(p.actualCost, currency) }}</TableCell>
+            <TableCell class="px-4 py-3 text-right whitespace-nowrap tabular-nums">{{ formatCurrency(p.budget, currency) }}</TableCell>
+            <TableCell class="px-4 py-3 text-right whitespace-nowrap tabular-nums">{{ formatCurrency(p.actualCost, currency) }}</TableCell>
             <TableCell class="min-w-56 px-4 py-3">
               <div class="flex items-center gap-3">
                 <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
@@ -127,12 +128,12 @@ function exportExcel() {
                     :style="{ width: `${(Math.abs(p.utility) / maxAbsUtility) * 100}%` }"
                   />
                 </div>
-                <span :class="['w-28 text-right tabular-nums', p.utility < 0 ? 'text-error-500' : 'text-gray-800 dark:text-white/90']">
+                <span :class="['w-28 text-right whitespace-nowrap tabular-nums', p.utility < 0 ? 'text-error-500' : 'text-gray-800 dark:text-white/90']">
                   {{ formatCurrency(p.utility, currency) }}
                 </span>
               </div>
             </TableCell>
-            <TableCell :class="['px-4 py-3 text-right font-medium tabular-nums', marginClass(p.marginPct)]">
+            <TableCell :class="['px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums', marginClass(p.marginPct)]">
               {{ p.marginPct == null ? '—' : `${p.marginPct} %` }}
             </TableCell>
           </TableRow>

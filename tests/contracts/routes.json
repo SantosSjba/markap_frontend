@@ -1891,6 +1891,38 @@
     "redirect": null
   },
   {
+    "path": "/produccion/almacen",
+    "name": "",
+    "meta": {
+      "title": "Almacén"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/produccion/almacen/materiales",
+    "name": "produccion-almacen-materiales",
+    "meta": {
+      "title": "Materiales"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/produccion/almacen/movimientos",
+    "name": "produccion-almacen-movimientos",
+    "meta": {
+      "title": "Movimientos"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/produccion/calendario",
+    "name": "produccion-calendario",
+    "meta": {
+      "title": "Calendario"
+    },
+    "redirect": null
+  },
+  {
     "path": "/produccion/catalogo",
     "name": "",
     "meta": {
@@ -1913,6 +1945,12 @@
       "title": "Mueble"
     },
     "redirect": null
+  },
+  {
+    "path": "/produccion/catalogo/costeo",
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => {\n      const raw = to.query.mueble;\n      const furnitureId = Array.isArray(raw) ? raw[0] : raw;\n      return furnitureId ? { path: `/produccion/catalogo/${furnitureId}`, query: { tab: \"costeo\" } } : { path: \"/produccion/catalogo\" };\n    }"
   },
   {
     "path": "/produccion/catalogo/nuevo",
@@ -1971,7 +2009,7 @@
     "redirect": null
   },
   {
-    "path": "/produccion/compras/ordenes-compra",
+    "path": "/produccion/compras/ordenes",
     "name": "produccion-compras-ordenes-compra",
     "meta": {
       "title": "Órdenes de compra"
@@ -1979,7 +2017,31 @@
     "redirect": null
   },
   {
+    "path": "/produccion/compras/ordenes-compra",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/compras/ordenes"
+  },
+  {
     "path": "/produccion/compras/ordenes-compra/:id",
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({ path: `/produccion/compras/ordenes/${to.params.id}`, query: to.query })"
+  },
+  {
+    "path": "/produccion/compras/ordenes-compra/nueva",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/compras/ordenes/nueva"
+  },
+  {
+    "path": "/produccion/compras/ordenes-compra/nuevo",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/compras/ordenes/nueva"
+  },
+  {
+    "path": "/produccion/compras/ordenes/:id",
     "name": "produccion-compras-orden-detalle",
     "meta": {
       "title": "Detalle orden de compra"
@@ -1987,12 +2049,16 @@
     "redirect": null
   },
   {
-    "path": "/produccion/compras/ordenes-compra/nueva",
-    "name": "produccion-compras-orden-nueva",
-    "meta": {
-      "title": "Nueva orden de compra"
-    },
-    "redirect": null
+    "path": "/produccion/compras/ordenes/nueva",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/compras/ordenes?new=1"
+  },
+  {
+    "path": "/produccion/compras/ordenes/nuevo",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/compras/ordenes/nueva"
   },
   {
     "path": "/produccion/compras/proveedores",
@@ -2036,11 +2102,9 @@
   },
   {
     "path": "/produccion/costos/costeo",
-    "name": "produccion-costos-costeo",
-    "meta": {
-      "title": "Costeo de muebles"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => {\n          const raw = to.query.furnitureId ?? to.query.mueble;\n          const furnitureId = Array.isArray(raw) ? raw[0] : raw;\n          return furnitureId ? { path: `/produccion/catalogo/${furnitureId}`, query: { tab: \"costeo\" } } : { path: \"/produccion/catalogo\" };\n        }"
   },
   {
     "path": "/produccion/costos/gastos",
@@ -2059,92 +2123,84 @@
     "redirect": null
   },
   {
+    "path": "/produccion/documentos",
+    "name": "produccion-documentos",
+    "meta": {
+      "title": "Documentos"
+    },
+    "redirect": null
+  },
+  {
     "path": "/produccion/etapas",
     "name": "",
     "meta": {},
-    "redirect": "/produccion/produccion/etapas"
+    "redirect": "function tallerEtapasRedirect(to) {\n  const { etapa, ...rest } = to.query;\n  const raw = to.params.etapa ?? etapa;\n  const stage = Array.isArray(raw) ? raw[0] : raw;\n  return {\n    path: TALLER_ORDENES,\n    query: { ...rest, status: \"IN_PROGRESS\", ...stage ? { stage } : {} }\n  };\n}"
   },
   {
     "path": "/produccion/etapas/:etapa",
     "name": "",
     "meta": {},
-    "redirect": "(to) => `/produccion/produccion/etapas?etapa=${to.params.etapa}`"
+    "redirect": "function tallerEtapasRedirect(to) {\n  const { etapa, ...rest } = to.query;\n  const raw = to.params.etapa ?? etapa;\n  const stage = Array.isArray(raw) ? raw[0] : raw;\n  return {\n    path: TALLER_ORDENES,\n    query: { ...rest, status: \"IN_PROGRESS\", ...stage ? { stage } : {} }\n  };\n}"
   },
   {
     "path": "/produccion/inventario",
     "name": "",
-    "meta": {
-      "title": "Inventario"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": "/produccion/almacen/materiales"
   },
   {
     "path": "/produccion/inventario/insumos",
     "name": "",
     "meta": {},
-    "redirect": "/produccion/inventario/stock"
+    "redirect": "/produccion/almacen/materiales"
   },
   {
     "path": "/produccion/inventario/materiales",
-    "name": "produccion-inventario-materiales",
-    "meta": {
-      "title": "Materiales"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/almacen/materiales"
   },
   {
     "path": "/produccion/inventario/movimientos",
-    "name": "produccion-inventario-movimientos",
-    "meta": {
-      "title": "Movimientos"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/almacen/movimientos"
   },
   {
     "path": "/produccion/inventario/stock",
-    "name": "produccion-inventario-stock",
-    "meta": {
-      "title": "Stock"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/almacen/materiales"
   },
   {
     "path": "/produccion/ordenes-trabajo",
     "name": "",
-    "meta": {
-      "title": "Órdenes de trabajo"
-    },
-    "redirect": null
-  },
-  {
-    "path": "/produccion/ordenes-trabajo",
-    "name": "produccion-ordenes-trabajo",
-    "meta": {
-      "title": "Órdenes de trabajo"
-    },
-    "redirect": null
+    "meta": {},
+    "redirect": "/produccion/taller/ordenes"
   },
   {
     "path": "/produccion/ordenes-trabajo/:id",
-    "name": "produccion-ot-detalle",
-    "meta": {
-      "title": "Detalle OT"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({ path: `/produccion/taller/ordenes/${to.params.id}`, query: to.query })"
   },
   {
     "path": "/produccion/ordenes-trabajo/en-proceso",
     "name": "",
     "meta": {},
-    "redirect": "/produccion/produccion/en-proceso"
+    "redirect": "(to) => ({\n    path: TALLER_ORDENES,\n    query: { ...to.query, ...extra }\n  })"
   },
   {
     "path": "/produccion/ordenes-trabajo/nueva",
-    "name": "produccion-ot-nueva",
-    "meta": {
-      "title": "Nueva OT"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/taller/ordenes/nueva"
+  },
+  {
+    "path": "/produccion/ordenes-trabajo/nuevo",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/taller/ordenes/nueva"
   },
   {
     "path": "/produccion/perfil",
@@ -2155,36 +2211,22 @@
     "redirect": null
   },
   {
-    "path": "/produccion/produccion",
-    "name": "",
-    "meta": {
-      "title": "Producción"
-    },
-    "redirect": null
-  },
-  {
     "path": "/produccion/produccion/en-proceso",
-    "name": "produccion-en-proceso",
-    "meta": {
-      "title": "Producción en proceso"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({\n    path: TALLER_ORDENES,\n    query: { ...to.query, ...extra }\n  })"
   },
   {
     "path": "/produccion/produccion/etapas",
-    "name": "produccion-etapas",
-    "meta": {
-      "title": "Etapas de producción"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "function tallerEtapasRedirect(to) {\n  const { etapa, ...rest } = to.query;\n  const raw = to.params.etapa ?? etapa;\n  const stage = Array.isArray(raw) ? raw[0] : raw;\n  return {\n    path: TALLER_ORDENES,\n    query: { ...rest, status: \"IN_PROGRESS\", ...stage ? { stage } : {} }\n  };\n}"
   },
   {
     "path": "/produccion/produccion/terminados",
-    "name": "produccion-terminados",
-    "meta": {
-      "title": "Productos terminados"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({\n    path: TALLER_ORDENES,\n    query: { ...to.query, ...extra }\n  })"
   },
   {
     "path": "/produccion/productos",
@@ -2214,7 +2256,7 @@
     "path": "/produccion/proveedores/ordenes-compra",
     "name": "",
     "meta": {},
-    "redirect": "/produccion/compras/ordenes-compra"
+    "redirect": "/produccion/compras/ordenes"
   },
   {
     "path": "/produccion/reportes",
@@ -2231,6 +2273,66 @@
       "title": "Reportes"
     },
     "redirect": null
+  },
+  {
+    "path": "/produccion/taller",
+    "name": "",
+    "meta": {
+      "title": "Taller"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/produccion/taller/en-proceso",
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({\n    path: TALLER_ORDENES,\n    query: { ...to.query, ...extra }\n  })"
+  },
+  {
+    "path": "/produccion/taller/etapas",
+    "name": "",
+    "meta": {},
+    "redirect": "function tallerEtapasRedirect(to) {\n  const { etapa, ...rest } = to.query;\n  const raw = to.params.etapa ?? etapa;\n  const stage = Array.isArray(raw) ? raw[0] : raw;\n  return {\n    path: TALLER_ORDENES,\n    query: { ...rest, status: \"IN_PROGRESS\", ...stage ? { stage } : {} }\n  };\n}"
+  },
+  {
+    "path": "/produccion/taller/etapas/:etapa",
+    "name": "",
+    "meta": {},
+    "redirect": "function tallerEtapasRedirect(to) {\n  const { etapa, ...rest } = to.query;\n  const raw = to.params.etapa ?? etapa;\n  const stage = Array.isArray(raw) ? raw[0] : raw;\n  return {\n    path: TALLER_ORDENES,\n    query: { ...rest, status: \"IN_PROGRESS\", ...stage ? { stage } : {} }\n  };\n}"
+  },
+  {
+    "path": "/produccion/taller/ordenes",
+    "name": "produccion-ordenes-trabajo",
+    "meta": {
+      "title": "Órdenes de trabajo"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/produccion/taller/ordenes/:id",
+    "name": "produccion-ot-detalle",
+    "meta": {
+      "title": "Detalle OT"
+    },
+    "redirect": null
+  },
+  {
+    "path": "/produccion/taller/ordenes/nueva",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/taller/ordenes?new=1"
+  },
+  {
+    "path": "/produccion/taller/ordenes/nuevo",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/taller/ordenes/nueva"
+  },
+  {
+    "path": "/produccion/taller/terminados",
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({\n    path: TALLER_ORDENES,\n    query: { ...to.query, ...extra }\n  })"
   },
   {
     "path": "/produccion/ventas",
@@ -2270,11 +2372,15 @@
   },
   {
     "path": "/produccion/ventas/cotizaciones/nueva",
-    "name": "produccion-ventas-cotizacion-nueva",
-    "meta": {
-      "title": "Nueva cotización"
-    },
-    "redirect": null
+    "name": "",
+    "meta": {},
+    "redirect": "(to) => ({ path: \"/produccion/ventas/cotizaciones\", query: { ...to.query, new: \"1\" } })"
+  },
+  {
+    "path": "/produccion/ventas/cotizaciones/nuevo",
+    "name": "",
+    "meta": {},
+    "redirect": "/produccion/ventas/cotizaciones/nueva"
   },
   {
     "path": "/produccion/ventas/entregas",

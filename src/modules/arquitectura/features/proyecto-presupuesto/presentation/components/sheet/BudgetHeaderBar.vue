@@ -39,8 +39,8 @@ const h = computed<BudgetHeaderDto>(() => props.sheet.budget)
 const { options: currencyOptions } = useCurrencyCatalog()
 
 const MARGIN_TABS = [
-  { id: 'PER_LINE', label: 'Utilidad por partida' },
-  { id: 'GLOBAL', label: 'GG + utilidad al final' },
+  { id: 'PER_LINE', label: 'Utilidad por partida', icon: 'lucide:list' },
+  { id: 'GLOBAL', label: 'GG + utilidad al final', icon: 'lucide:sigma' },
 ] as const
 const IGV_OPTIONS: { value: BudgetIgvMode; label: string }[] = [
   { value: 'PER_LINE', label: 'IGV en algunas partidas' },
@@ -106,8 +106,11 @@ const fileActions = computed(() => [
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="flex min-w-0 basis-full flex-wrap items-center gap-2 sm:flex-1 sm:basis-0 text-sm text-gray-500 dark:text-gray-400">
+    <!-- Fila 1: versión y estado de guardado (nunca se encoge debajo de la barra).
+         Fila 2 en móvil: modo de margen a todo el ancho y botones en partes iguales;
+         desde xl todo va en una sola línea. -->
+    <div class="flex flex-col gap-3 xl:flex-row xl:items-center">
+      <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500 xl:flex-1 dark:text-gray-400">
         <span class="font-semibold whitespace-nowrap text-gray-800 dark:text-white/90">{{ versionLabel }}</span>
         <span v-if="saving" class="flex items-center whitespace-nowrap gap-1 text-theme-xs text-brand-500">
           <AppIcon icon="lucide:loader-circle" :size="14" class="animate-spin" /> Guardando…
@@ -116,28 +119,32 @@ const fileActions = computed(() => [
           <AppIcon icon="lucide:check" :size="14" /> Guardado
         </span>
       </div>
-      <div class="max-w-full overflow-x-auto">
-        <BaseTabs
-          variant="segmented"
-          :model-value="h.marginMode"
-          :tabs="MARGIN_TABS"
-          @update:model-value="(v: BudgetMarginMode) => canWrite && emit('update', { marginMode: v })"
-        />
+      <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div class="max-w-full overflow-x-auto">
+          <BaseTabs
+            variant="segmented"
+            :model-value="h.marginMode"
+            :tabs="MARGIN_TABS"
+            @update:model-value="(v: BudgetMarginMode) => canWrite && emit('update', { marginMode: v })"
+          />
+        </div>
+        <div class="flex items-center gap-2">
+          <BaseButton v-if="canWrite" variant="outline" size="sm" icon="lucide:book-open" class="flex-1 sm:flex-none" @click="emit('catalog')">Desde catálogo</BaseButton>
+          <BaseButton variant="outline" size="sm" icon="lucide:columns-3" class="flex-1 sm:flex-none" @click="emit('columns')">Columnas</BaseButton>
+          <ActionsDropdown :items="canWrite ? fileActions : fileActions.slice(1, 3)" />
+        </div>
       </div>
-      <BaseButton v-if="canWrite" variant="outline" size="sm" icon="lucide:book-open" @click="emit('catalog')">Desde catálogo</BaseButton>
-      <BaseButton variant="outline" size="sm" icon="lucide:columns-3" @click="emit('columns')">Columnas</BaseButton>
-      <ActionsDropdown :items="canWrite ? fileActions : fileActions.slice(1, 3)" />
     </div>
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-end gap-3">
-      <FormInput id="budget-number" v-model="drafts.number" size="sm" label="N° presupuesto" :disabled="!canWrite" placeholder="29.08-2025" @blur="commitText('number')" />
-      <FormSelect id="budget-status" size="sm" label="Estado" :model-value="h.status" :options="STATUS_OPTIONS" :disabled="!canWrite" @update:model-value="(value) => value && emit('update', { status: value as BudgetStatus })" />
-      <FormSelect id="budget-currency" size="sm" label="Moneda" :model-value="h.currency" :options="currencyOptions" :disabled="!canWrite" @update:model-value="(value) => value && emit('update', { currency: String(value) })" />
-      <FormInput id="budget-rate" v-model="drafts.exchangeRate" size="sm" label="Tipo de cambio" inputmode="decimal" :disabled="!canWrite" placeholder="3.50" @blur="commitNumber('exchangeRate')" />
-      <FormInput id="budget-utility" v-model="drafts.utilityPct" size="sm" label="Utilidad %" inputmode="decimal" :disabled="!canWrite" @blur="commitNumber('utilityPct')" />
-      <FormInput id="budget-overhead" v-model="drafts.overheadPct" size="sm" label="Gastos generales %" inputmode="decimal" :disabled="!canWrite" @blur="commitNumber('overheadPct')" />
-      <FormSelect id="budget-igv-mode" size="sm" label="IGV" :model-value="h.igvMode" :options="IGV_OPTIONS" :disabled="!canWrite" @update:model-value="(value) => value && emit('update', { igvMode: value as BudgetIgvMode })" />
-      <FormInput id="budget-igv" v-model="drafts.igvPct" size="sm" label="IGV %" inputmode="decimal" :disabled="!canWrite || h.igvMode === 'NONE'" @blur="commitNumber('igvPct')" />
+      <FormInput id="budget-number" v-model="drafts.number" size="sm" label="N° presupuesto" help="Número con el que identifica el presupuesto ante el cliente. Aparece en el PDF. Ej.: 29.08-2025." :disabled="!canWrite" placeholder="29.08-2025" @blur="commitText('number')" />
+      <FormSelect id="budget-status" size="sm" label="Estado" help="Borrador mientras lo arma, Enviado cuando el cliente ya lo tiene y Aprobado cuando lo acepta." :model-value="h.status" :options="STATUS_OPTIONS" :disabled="!canWrite" @update:model-value="(value) => value && emit('update', { status: value as BudgetStatus })" />
+      <FormSelect id="budget-currency" size="sm" label="Moneda" help="Moneda de todos los montos de esta hoja. Los cobros en otra moneda se convierten a esta en la liquidación." :model-value="h.currency" :options="currencyOptions" :disabled="!canWrite" @update:model-value="(value) => value && emit('update', { currency: String(value) })" />
+      <FormInput id="budget-rate" v-model="drafts.exchangeRate" size="sm" label="Tipo de cambio" help="Soles por 1 unidad de moneda extranjera (ej. 3.50). Muestra el total equivalente y convierte cobros en otra moneda." inputmode="decimal" :disabled="!canWrite" placeholder="3.50" @blur="commitNumber('exchangeRate')" />
+      <FormInput id="budget-utility" v-model="drafts.utilityPct" size="sm" label="Utilidad %" help="Ganancia sobre el costo directo. Por partida: es el % de cada fila que no tenga uno propio. Al final: se suma una vez al total." inputmode="decimal" :disabled="!canWrite" @blur="commitNumber('utilityPct')" />
+      <FormInput id="budget-overhead" v-model="drafts.overheadPct" size="sm" label="Gastos generales %" help="Porcentaje sobre el costo directo para gastos de oficina, movilidad, etc. Se suma al subtotal. Ej.: 10." inputmode="decimal" :disabled="!canWrite" @blur="commitNumber('overheadPct')" />
+      <FormSelect id="budget-igv-mode" size="sm" label="IGV" help="Sobre el total: se suma al final. En algunas partidas: marque en la hoja las que llevan IGV. No incluye: el total va sin IGV." :model-value="h.igvMode" :options="IGV_OPTIONS" :disabled="!canWrite" @update:model-value="(value) => value && emit('update', { igvMode: value as BudgetIgvMode })" />
+      <FormInput id="budget-igv" v-model="drafts.igvPct" size="sm" label="IGV %" help="Tasa del impuesto. En Perú es 18 %." inputmode="decimal" :disabled="!canWrite || h.igvMode === 'NONE'" @blur="commitNumber('igvPct')" />
     </div>
   </div>
 </template>

@@ -4,7 +4,6 @@ const { canWrite, canAdmin, filterActions } = useApplicationAccess('produccion')
 
 import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
-import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import { produccionClientsRepositoryKey } from '../../application/ports/clients.port'
 import { useService } from '@shared/presentation/di/services'
 import { toCalendarDateString } from '@shared/utils/formatters'
@@ -33,6 +32,8 @@ import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
 import { PRODUCCION_APP_SLUG } from '../../../../config/app.constants'
 import { PRODUCCION_BASE_PATH } from '../../../../config/routes.constants'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
+import { fetchAllPages } from '@shared/utils/fetchAllPages'
+import { useDebouncedRef } from '@shared/presentation/composables/useDebouncedRef'
 const produccionClientsRepository = useService(produccionClientsRepositoryKey)
 
 const router = useRouter()
@@ -46,12 +47,13 @@ const listParams = ref<ListClientsParams>({
   limit: ITEMS_PER_PAGE,
 })
 const searchInput = ref('')
+const debouncedSearch = useDebouncedRef(searchInput)
 const filterType = ref<'ALL' | 'RESIDENTIAL' | 'CORPORATE'>('ALL')
 const filterStatus = ref<'ALL' | 'active' | 'inactive'>('ALL')
 
 const {
   data: listResult,
-  isLoading: loadingList,
+  isFetching: fetchingList,
   isError: listQueryError,
   error: listFetchError,
   refetch: refetchList,
@@ -68,12 +70,12 @@ const clients = computed(() => listResult.value?.data ?? [])
 const totalFromApi = computed(() => listResult.value?.total ?? 0)
 
 watch(
-  [searchInput, filterType, filterStatus],
+  [debouncedSearch, filterType, filterStatus],
   () => {
     listParams.value = {
       ...listParams.value,
       page: 1,
-      search: searchInput.value.trim() || undefined,
+      search: debouncedSearch.value.trim() || undefined,
       clientType: filterType.value === 'ALL' ? undefined : filterType.value,
       isActive: filterStatus.value === 'ALL' ? undefined : filterStatus.value === 'active',
     }
@@ -113,18 +115,6 @@ const tableColumns = [
     align: 'left' as const,
     sortable: true,
     sortAccessor: (r: unknown) => (r as ClientListItem).clientType,
-  },
-  {
-    key: 'cotizaciones',
-    label: 'Cotizaciones',
-    align: 'left' as const,
-    sortable: false,
-  },
-  {
-    key: 'pedidos',
-    label: 'Pedidos',
-    align: 'left' as const,
-    sortable: false,
   },
   {
     key: 'estado',
@@ -200,14 +190,17 @@ const statusOptions = [
 const { isExporting, exportToExcel } = useExcelExport()
 
 async function handleExport() {
-  const result = await produccionClientsRepository.getList({
-    applicationSlug: PRODUCCION_APP_SLUG,
-    page: 1,
-    limit: 10000,
-    search: searchInput.value.trim() || undefined,
-    clientType: filterType.value === 'ALL' ? undefined : filterType.value,
-    isActive: filterStatus.value === 'ALL' ? undefined : filterStatus.value === 'active',
-  })
+  // Todas las páginas: el backend topa cada página en 50 filas
+  const rows = await fetchAllPages((page, limit) =>
+    produccionClientsRepository.getList({
+      applicationSlug: PRODUCCION_APP_SLUG,
+      page,
+      limit,
+      search: searchInput.value.trim() || undefined,
+      clientType: filterType.value === 'ALL' ? undefined : filterType.value,
+      isActive: filterStatus.value === 'ALL' ? undefined : filterStatus.value === 'active',
+    }),
+  )
   const now = toCalendarDateString()
   await exportToExcel({
     fileName: `clientes_produccion_${now}`,
@@ -221,7 +214,7 @@ async function handleExport() {
       { header: 'Email', key: 'primaryEmail', width: 28 },
       { header: 'Estado', key: 'isActive', width: 10 },
     ],
-    rows: result.data.map((c: ClientListItem) => ({
+    rows: rows.map((c: ClientListItem) => ({
       fullName: c.fullName,
       documentTypeCode: c.documentTypeCode,
       documentNumber: c.documentNumber,
@@ -260,34 +253,32 @@ async function handleExport() {
       </template>
     </PageHeader>
 
-    <div v-if="loadingStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 h-20" />
     <div
-      v-else-if="statsQueryError"
+      v-if="statsQueryError"
       class="rounded-xl border px-4 py-3 text-sm flex flex-wrap items-center gap-3 border-gray-200 dark:border-gray-800 bg-warning-50 dark:bg-warning-500/15"
     >
       <span class="max-w-xl text-error-500 dark:text-error-400">{{ getApiErrorMessage(statsFetchError) }}</span>
       <BaseButton variant="outline" size="sm" class="ml-auto shrink-0" @click="() => refetchStats()">Reintentar</BaseButton>
     </div>
-    <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-      <StatsCard :title="'Total'" :value="String(stats?.total ?? 0)">
+    <div v-else class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <StatsCard compact :title="'Total clientes'" :value="String(stats?.total ?? 0)" :loading="loadingStats">
         <template #icon><AppIcon icon="lucide:users" :size="20" color="var(--color-primary)" /></template>
       </StatsCard>
-      <StatsCard :title="'Residencial'" :value="String(stats?.residential ?? 0)">
+      <StatsCard compact :title="'Residenciales'" :value="String(stats?.residential ?? 0)" :loading="loadingStats">
         <template #icon><AppIcon icon="lucide:home" :size="20" color="#2563eb" /></template>
       </StatsCard>
-      <StatsCard :title="'Corporativo'" :value="String(stats?.corporate ?? 0)">
+      <StatsCard compact :title="'Corporativos'" :value="String(stats?.corporate ?? 0)" :loading="loadingStats">
         <template #icon><AppIcon icon="lucide:building-2" :size="20" color="#16a34a" /></template>
       </StatsCard>
-      <StatsCard :title="'Activos'" :value="String(stats?.active ?? 0)">
+      <StatsCard compact :title="'Activos'" :value="String(stats?.active ?? 0)" :loading="loadingStats">
         <template #icon><AppIcon icon="lucide:trending-up" :size="20" color="#d97706" /></template>
       </StatsCard>
     </div>
 
     <BaseCard padding="none" class="block overflow-hidden">
       <div class="overflow-x-auto">
-        <LoadingState v-if="loadingList" class="px-4" />
         <div
-          v-else-if="listQueryError"
+          v-if="listQueryError"
           class="flex flex-col items-center justify-center gap-3 py-16 px-4 text-center"
         >
           <p class="text-sm font-medium text-error-500 dark:text-error-400">{{ getApiErrorMessage(listFetchError) }}</p>
@@ -301,6 +292,7 @@ async function handleExport() {
             :columns="tableColumns"
             :data="clients"
             row-key="id"
+            :loading="fetchingList"
           >
             <template #toolbar>
               <div class="flex-1 min-w-0">
@@ -352,18 +344,6 @@ async function handleExport() {
                   {{ typeLabel((row as ClientListItem).clientType) }}
                 </Badge>
               </td>
-              <td class="py-3 px-4 text-sm text-gray-500 dark:text-gray-400">
-                <span class="inline-flex items-center gap-1">
-                  <AppIcon icon="lucide:file-text" :size="16" />
-                  —
-                </span>
-              </td>
-              <td class="py-3 px-4 text-sm text-gray-500 dark:text-gray-400">
-                <span class="inline-flex items-center gap-1">
-                  <AppIcon icon="lucide:package" :size="16" />
-                  —
-                </span>
-              </td>
               <td class="py-3 px-4">
                 <Badge :variant="(row as ClientListItem).isActive ? 'success' : 'error'">
                   {{ (row as ClientListItem).isActive ? 'Activo' : 'Inactivo' }}
@@ -374,7 +354,7 @@ async function handleExport() {
               </td>
             </template>
           </DataTable>
-          <div v-if="!loadingList && !listQueryError" class="border-t border-gray-200 dark:border-gray-800">
+          <div v-if="!listQueryError" class="border-t border-gray-200 dark:border-gray-800">
             <BasePagination
               v-bind="paginationProps"
               :show-page-size="true"
@@ -396,7 +376,7 @@ async function handleExport() {
         <span class="text-base font-semibold text-gray-800 dark:text-white/90">Eliminar cliente</span>
       </div>
     </template>
-    <div class="p-4 space-y-3">
+    <div class="space-y-3">
       <p class="text-sm text-gray-500 dark:text-gray-400">
         ¿Eliminar al cliente
         <span class="font-semibold text-gray-800 dark:text-white/90">{{ confirmClient?.fullName }}</span>?
@@ -405,12 +385,14 @@ async function handleExport() {
         Se desactivará el cliente en esta aplicación.
       </p>
     </div>
-    <div class="flex justify-end gap-3 p-4 border-t border-gray-200 dark:border-gray-800">
-      <BaseButton variant="ghost" @click="closeConfirm">Cancelar</BaseButton>
-      <BaseButton v-if="canAdmin" variant="danger" :loading="isDeletingClient" @click="executeDelete">
-        <AppIcon icon="lucide:trash-2" :size="16" class="mr-1" />
-        Eliminar
-      </BaseButton>
-    </div>
+    <template #footer>
+      <div class="flex justify-end gap-3">
+        <BaseButton variant="ghost" @click="closeConfirm">Cancelar</BaseButton>
+        <BaseButton v-if="canAdmin" variant="danger" :loading="isDeletingClient" @click="executeDelete">
+          <AppIcon icon="lucide:trash-2" :size="16" class="mr-1" />
+          Eliminar
+        </BaseButton>
+      </div>
+    </template>
   </BaseModal>
 </template>

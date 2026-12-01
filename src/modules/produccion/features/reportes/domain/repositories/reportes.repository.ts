@@ -1,4 +1,10 @@
-import type { ProduccionReportesRangeParams, ProduccionReportsDashboard } from '../reportes.types'
+import type {
+  ProduccionDashboard,
+  ProduccionReportByKind,
+  ProduccionReportKind,
+  ProduccionReportRange,
+} from '../reportes.types'
 export interface ProduccionReportesRepository {
-  getDashboard: (params: ProduccionReportesRangeParams) => Promise<ProduccionReportsDashboard>
+  getReport: <K extends ProduccionReportKind>(kind: K, range: ProduccionReportRange) => Promise<ProduccionReportByKind[K]>
+  getDashboard: () => Promise<ProduccionDashboard>
 }

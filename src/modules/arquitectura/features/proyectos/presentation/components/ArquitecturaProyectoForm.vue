@@ -9,6 +9,7 @@ import FormTextarea from '@shared/presentation/components/forms/FormTextarea.vue
 import { fieldLabelClass } from '@shared/presentation/components/forms/field-classes'
 import { useForm, toTypedSchema } from '@shared/presentation/components/forms/index'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
+import HelpTooltip from '@shared/presentation/components/ui/HelpTooltip.vue'
 import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import { useCurrencyCatalog } from '@shared/presentation/composables/useCurrencyCatalog'
 import { formatMoney } from '@shared/utils/money'
@@ -404,13 +405,14 @@ const onSubmit = handleSubmit((v) => {
       <FormSectionCard title="Datos generales" subtitle="El código se arma con el año, el tipo, el distrito y el cliente">
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <FormInput v-bind="nameB" class="md:col-span-2" label="Nombre del proyecto" placeholder="Ej. Edificio multifamiliar Los Cedros" :error="errors.name" required />
-          <FormSelect v-bind="projectTypeB" label="Tipo de proyecto" :options="typeOptions" :error="errors.projectType" required />
-          <FormSelect v-bind="statusB" label="Etapa" :options="stageOptions" :error="errors.status" required />
+          <FormSelect v-bind="projectTypeB" label="Tipo de proyecto" help="Uso principal de la obra. Forma parte del código del proyecto (ej. RESIDENCIAL)." :options="typeOptions" :error="errors.projectType" required />
+          <FormSelect v-bind="statusB" label="Etapa" help="En qué punto está el proyecto: anteproyecto, cotización, aprobación, obra o finalizado. Se puede cambiar después." :options="stageOptions" :error="errors.status" required />
           <div class="flex items-end gap-2 md:col-span-2">
           <FormCombobox
             class="min-w-0 flex-1"
             v-model="clientIdModel"
             label="Cliente"
+            help="Busque por nombre o DNI/RUC. Si no existe, créelo con «Nuevo». Su apellido va en el código y su dirección se copia a la ubicación."
             placeholder="Buscar por nombre o documento..."
             :options="clientOptions"
             empty-text="No hay clientes con ese dato"
@@ -431,7 +433,14 @@ const onSubmit = handleSubmit((v) => {
           </div>
           <!-- Código generado (solo lectura) -->
           <div class="md:col-span-2">
-            <p :class="fieldLabelClass">Código</p>
+            <p :class="fieldLabelClass" class="items-center">
+              Código
+              <HelpTooltip
+                :size="13"
+                width="w-64"
+                text="Se genera solo con el año de inicio, el tipo, el distrito y el apellido del cliente. No se escribe a mano."
+              />
+            </p>
             <div
               class="mt-2 flex min-h-11 flex-wrap items-center gap-3 rounded-[10px] border border-dashed border-gray-300 bg-gray-50 px-4 py-2 dark:border-gray-700 dark:bg-gray-900"
             >
@@ -488,12 +497,12 @@ const onSubmit = handleSubmit((v) => {
 
       <FormSectionCard title="Alcance y plazos" subtitle="Nivel de intervención, áreas y fechas">
         <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <FormSelect v-bind="levelB" label="Nivel de intervención" :options="levelOptions" />
-          <FormInput v-bind="areaB" type="number" inputmode="decimal" label="Área (m²)" placeholder="0" :error="errors.areaSqm" />
+          <FormSelect v-bind="levelB" label="Nivel de intervención" help="Qué tan grande es el trabajo sobre la obra (Nivel I, II o III). Déjelo en «Sin definir» si aún no se sabe." :options="levelOptions" />
+          <FormInput v-bind="areaB" type="number" inputmode="decimal" label="Área (m²)" help="Metros cuadrados que abarca el proyecto. Ej.: 120." placeholder="0" :error="errors.areaSqm" />
           <FormInput v-bind="levelsB" type="number" inputmode="numeric" label="Niveles / pisos" placeholder="0" :error="errors.levelsCount" />
-          <FormInput v-bind="startDateB" type="date" label="Inicio" />
-          <FormInput v-bind="endDateB" type="date" label="Fin estimado" :error="errors.estimatedEndDate" />
-          <FormInput v-bind="executionTimeB" label="Plazo de ejecución" placeholder="Ej. 18 meses de obra" />
+          <FormInput v-bind="startDateB" type="date" label="Inicio" help="Fecha en que empieza el proyecto. Su año se usa en el código." />
+          <FormInput v-bind="endDateB" type="date" label="Fin estimado" help="Fecha prevista de entrega. No puede ser anterior al inicio." :error="errors.estimatedEndDate" />
+          <FormInput v-bind="executionTimeB" label="Plazo de ejecución" help="Texto libre con la duración acordada, tal como se le dice al cliente." placeholder="Ej. 18 meses de obra" />
           <FormTextarea v-bind="environmentsB" class="md:col-span-3" label="Ambientes" placeholder="Sala, comedor, dormitorios, patio..." :rows="2" />
         </div>
       </FormSectionCard>
@@ -535,20 +544,20 @@ const onSubmit = handleSubmit((v) => {
         ]"
       >
         <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <FormSelect v-bind="currencyB" label="Moneda" :options="currencyOptions" :error="errors.currency" required />
+          <FormSelect v-bind="currencyB" label="Moneda" help="Moneda en que se cotiza al cliente. El primer presupuesto del proyecto arranca con ella." :options="currencyOptions" :error="errors.currency" required />
           <FormInput
             v-bind="exchangeRateB"
             type="number"
             inputmode="decimal"
             label="Tipo de cambio (S/ por unidad)"
             placeholder="Ej. 3.50"
-            hint="Para mostrar el equivalente en otra moneda"
+            help="Cuántos soles vale 1 unidad de la otra moneda (ej. 3.50 por dólar). Sirve para mostrar el equivalente y convertir cobros."
             :error="errors.exchangeRate"
           />
-          <FormInput v-bind="budgetB" type="number" inputmode="decimal" label="Presupuesto estimado" placeholder="0.00" :error="errors.estimatedBudget" />
-          <FormInput v-bind="utilityB" type="number" inputmode="decimal" label="Utilidad (%)" placeholder="20" :error="errors.defaultUtilityPct" />
-          <FormInput v-bind="overheadB" type="number" inputmode="decimal" label="Gastos generales (%)" placeholder="0" :error="errors.defaultOverheadPct" />
-          <FormInput v-bind="igvB" type="number" inputmode="decimal" label="IGV (%)" placeholder="18" :error="errors.defaultIgvPct" />
+          <FormInput v-bind="budgetB" type="number" inputmode="decimal" label="Presupuesto estimado" help="Monto aproximado mientras no exista el presupuesto detallado. Cuando lo arme, se usa el del presupuesto." placeholder="0.00" :error="errors.estimatedBudget" />
+          <FormInput v-bind="utilityB" type="number" inputmode="decimal" label="Utilidad (%)" help="Ganancia que se suma al costo de las partidas. Ej.: 20 = 20 %. Es el valor inicial del presupuesto." placeholder="20" :error="errors.defaultUtilityPct" />
+          <FormInput v-bind="overheadB" type="number" inputmode="decimal" label="Gastos generales (%)" help="Porcentaje sobre el costo directo para gastos de oficina, movilidad, etc. Si es mayor a 0, el presupuesto suma GG y utilidad al final." placeholder="0" :error="errors.defaultOverheadPct" />
+          <FormInput v-bind="igvB" type="number" inputmode="decimal" label="IGV (%)" help="Impuesto que se suma al precio al cliente. En Perú es 18 %." placeholder="18" :error="errors.defaultIgvPct" />
         </div>
       </FormSectionCard>
     </div>

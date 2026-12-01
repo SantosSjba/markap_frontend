@@ -1,216 +1,254 @@
 <script setup lang="ts">
-import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
-const { canAdmin } = useApplicationAccess('produccion')
-
-import FormSectionCard from '@shared/presentation/components/forms/FormSectionCard.vue'
-import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
-import { ref, computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
+import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
+import BaseTabs from '@shared/presentation/components/ui/BaseTabs.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
-import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
-import FormInput from '@shared/presentation/components/forms/FormInput.vue'
-import FormSelect from '@shared/presentation/components/forms/FormSelect.vue'
+import Badge from '@shared/presentation/components/ui/Badge.vue'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
+import ProduccionDocumentsTable from '../../../documentos/presentation/components/ProduccionDocumentsTable.vue'
+import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
+import ProduccionStatusBadge from '../../../../presentation/components/ProduccionStatusBadge.vue'
+import { useProduccionMoney } from '../../../../presentation/composables/useProduccionMoney'
+import { useProduccionWorkOrderDetail, useWorkOrderMutations } from '../composables/useProduccionWorkOrders'
 import {
-  useProduccionWorkOrderDetail,
-  useWorkOrderMutations,
-} from '../composables/useProduccionWorkOrders'
-import { useProduccionMaterialsList } from '../../../inventario/presentation/composables/useProduccionInventory'
-import { formatDate, WO_STATUS_LABELS, STAGE_STATUS_LABELS } from '../labels'
-import { formatQty } from '../../../inventario/presentation/labels'
-import type { ProduccionWorkOrderStage } from '../../domain/work-orders.types'
+  clampPercent,
+  deviationClass,
+  formatPercentSigned,
+  isWorkOrderOpen,
+  pendingStagesCount,
+} from '../../domain/work-order-rules'
+import { formatDate, WO_KIND_LABELS, WO_PRIORITY_LABELS } from '../labels'
+import ProduccionOtResumenTab from '../components/ProduccionOtResumenTab.vue'
+import ProduccionOtEtapasTab from '../components/ProduccionOtEtapasTab.vue'
+import ProduccionOtMaterialesTab from '../components/ProduccionOtMaterialesTab.vue'
+import ProduccionOtHorasTab from '../components/ProduccionOtHorasTab.vue'
+import ProduccionOtGastosTab from '../components/ProduccionOtGastosTab.vue'
+import ProduccionOtCostosTab from '../components/ProduccionOtCostosTab.vue'
+import ProduccionOtCerrarModal from '../components/ProduccionOtCerrarModal.vue'
+/**
+ * Ficha de la OT: Resumen · Etapas · Materiales · Horas · Gastos · Costos · Documentos (`?tab=`),
+ * con las acciones Iniciar / Cerrar / Cancelar. `?accion=cerrar|devolver` abre el modal correspondiente
+ * (acciones lanzadas desde el listado).
+ */
+
+const { canWrite, canAdmin } = useApplicationAccess('produccion')
+const { format, baseCurrency } = useProduccionMoney()
 const route = useRoute()
 const router = useRouter()
 const id = computed(() => String(route.params.id ?? ''))
 
-const { data: order, isLoading, refetch } = useProduccionWorkOrderDetail(id)
-const { start, updateStage, complete, cancel, consumeMaterials, remove } = useWorkOrderMutations()
+const TABS = [
+  { id: 'resumen', label: 'Resumen', icon: 'lucide:layout-dashboard' },
+  { id: 'etapas', label: 'Etapas', icon: 'lucide:workflow' },
+  { id: 'materiales', label: 'Materiales', icon: 'lucide:layers' },
+  { id: 'horas', label: 'Horas', icon: 'lucide:clock' },
+  { id: 'gastos', label: 'Gastos', icon: 'lucide:coins' },
+  { id: 'costos', label: 'Costos', icon: 'lucide:calculator' },
+  { id: 'documentos', label: 'Documentos', icon: 'lucide:files' },
+] as const
+type TabId = (typeof TABS)[number]['id']
+const isTab = (v: unknown): v is TabId => TABS.some((t) => t.id === v)
+const activeTab = computed<TabId>({
+  get: () => {
+    const q = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
+    return isTab(q) ? q : 'resumen'
+  },
+  set: (tab) => void router.replace({ query: { ...route.query, tab } }),
+})
 
-const { data: materialsRes } = useProduccionMaterialsList(ref({ page: 1, limit: 200 }))
-const materialOptions = computed(() =>
-  (materialsRes.value?.data ?? []).map((m) => ({
-    value: m.id,
-    label: `${m.code} · ${m.name} (stock ${m.currentStock})`,
-  })),
-)
+const { data: wo, isLoading, isError } = useProduccionWorkOrderDetail(id)
+const m = useWorkOrderMutations()
 
-const showConsumeModal = ref(false)
-const consumeMaterialId = ref('')
-const consumeQty = ref(1)
-const consuming = ref(false)
+const status = computed(() => wo.value?.status)
+const isOpen = computed(() => (status.value ? isWorkOrderOpen(status.value) : false))
+const pendingStages = computed(() => (wo.value ? pendingStagesCount(wo.value.stages) : 0))
+const summary = computed(() => wo.value?.costSummary)
 
-const canStart = computed(() => order.value?.status === 'PENDING')
-const canComplete = computed(() => order.value?.status === 'IN_PROGRESS')
-const canCancel = computed(() => ['PENDING', 'IN_PROGRESS'].includes(order.value?.status ?? ''))
-const canDelete = computed(() => order.value?.status === 'PENDING')
-const canConsume = computed(() => order.value?.status === 'IN_PROGRESS')
+const goList = () => router.push({ name: 'produccion-ordenes-trabajo' })
+const goOrder = (oid: string) => router.push({ name: 'produccion-ventas-pedido-detalle', params: { id: oid } })
 
+// ── Acciones ──────────────────────────────────────────────────────────────
 async function doStart() {
   const ok = await markapAlert.confirm({
-    title: '¿Iniciar producción?',
-    text: 'La primera etapa quedará en curso.',
+    title: '¿Iniciar la producción?',
+    text: 'La OT pasa a En proceso y arranca la primera etapa. Desde ahí se registran consumos, horas y gastos.',
     confirmText: 'Iniciar',
   })
   if (!ok) return
-  await start.mutateAsync(id.value)
-  void refetch()
-}
-
-async function doComplete() {
-  const ok = await markapAlert.confirm({
-    title: '¿Marcar OT como terminada?',
-    confirmText: 'Completar',
-  })
-  if (!ok) return
-  await complete.mutateAsync(id.value)
-  void refetch()
-}
-
-async function doCancel() {
-  const ok = await markapAlert.confirmDanger({ title: '¿Cancelar OT?', confirmText: 'Cancelar OT' })
-  if (!ok) return
-  await cancel.mutateAsync(id.value)
-  void refetch()
-}
-
-async function doDelete() {
-  const ok = await markapAlert.confirmDanger({ title: '¿Eliminar OT?', confirmText: 'Eliminar' })
-  if (!ok) return
-  await remove.mutateAsync(id.value)
-  void router.push({ name: 'produccion-ordenes-trabajo' })
-}
-
-async function markStageDone(stage: ProduccionWorkOrderStage) {
-  await updateStage.mutateAsync({
-    id: id.value,
-    stageId: stage.id,
-    payload: { markDone: true },
-  })
-  void refetch()
-}
-
-async function doConsume() {
-  if (!consumeMaterialId.value || consumeQty.value <= 0) return
-  consuming.value = true
   try {
-    await consumeMaterials.mutateAsync({
-      id: id.value,
-      items: [{ materialId: consumeMaterialId.value, quantity: Number(consumeQty.value) }],
-    })
-    showConsumeModal.value = false
-    void refetch()
-  } finally {
-    consuming.value = false
+    await m.start.mutateAsync(id.value)
+  } catch {
+    void 0
   }
 }
 
-function stageIcon(status: string) {
-  if (status === 'DONE') return 'lucide:check-circle'
-  if (status === 'IN_PROGRESS') return 'lucide:play-circle'
-  return 'lucide:circle'
+const closeOpen = ref(false)
+const returnOpen = ref(false)
+function doClose() {
+  if (pendingStages.value > 0) {
+    void markapAlert.warning(
+      `Completa todas las etapas antes de cerrar (${pendingStages.value} pendiente(s)).`,
+      'Etapas pendientes',
+    )
+    activeTab.value = 'etapas'
+    return
+  }
+  closeOpen.value = true
 }
+
+async function doCancel() {
+  const o = wo.value
+  if (!o) return
+  const ok = await markapAlert.confirmDanger({
+    title: `¿Cancelar ${o.code}?`,
+    text: o.orderId
+      ? 'El pedido vuelve a Confirmado y podrá generar una OT nueva. Los consumos no se revierten solos.'
+      : 'Los consumos de material no se revierten solos.',
+    confirmText: 'Cancelar OT',
+    cancelText: 'Volver',
+  })
+  if (!ok) return
+  try {
+    const r = await m.cancel.mutateAsync(o.id)
+    if (r.hasConsumptions) {
+      const back = await markapAlert.confirm({
+        title: 'OT cancelada',
+        text: 'La OT tenía consumos de material. ¿Devolver materiales al almacén ahora?',
+        icon: 'warning',
+        confirmText: 'Devolver materiales',
+        cancelText: 'Más tarde',
+      })
+      if (back) {
+        activeTab.value = 'materiales'
+        returnOpen.value = true
+      }
+    } else {
+      void markapAlert.toast.success('OT cancelada')
+    }
+  } catch {
+    void 0
+  }
+}
+
+const deleting = ref(false)
+async function doDelete() {
+  const ok = await markapAlert.confirmDanger({
+    title: '¿Eliminar la OT?',
+    text: 'Solo se eliminan OT pendientes. Si viene de un pedido, el pedido vuelve a Confirmado.',
+    confirmText: 'Eliminar',
+  })
+  if (!ok) return
+  deleting.value = true
+  try {
+    await m.remove.mutateAsync(id.value)
+    await goList()
+  } catch {
+    deleting.value = false
+  }
+}
+
+// `?accion=` desde el listado (una vez cargada la OT y conocido el permiso de escritura, como `?new=1`)
+watch(
+  [() => route.query.accion, wo, canWrite],
+  ([accion, d, write]) => {
+    if (!accion || !d || !write) return
+    const { accion: _a, ...rest } = route.query
+    void _a
+    void router.replace({ query: rest })
+    if (accion === 'cerrar' && d.status === 'IN_PROGRESS') doClose()
+    if (accion === 'devolver') {
+      activeTab.value = 'materiales'
+      returnOpen.value = true
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <div class="space-y-6">
     <PageHeader
-      :title="order?.code ?? 'Orden de trabajo'"
-      :subtitle="order ? `${WO_STATUS_LABELS[order.status]} · ${order.progressPercent}%` : undefined"
+      :title="wo?.code ?? 'Orden de trabajo'"
+      :subtitle="wo ? (wo.kind === 'STOCK' ? `OT de stock · prioridad ${WO_PRIORITY_LABELS[wo.priority].toLowerCase()}` : `${wo.clientName ?? 'Cliente'} · prioridad ${WO_PRIORITY_LABELS[wo.priority].toLowerCase()}`) : undefined"
       back
-      @back="router.back()"
+      @back="goList"
     >
+      <template #badges>
+        <template v-if="wo">
+          <ProduccionStatusBadge kind="workOrder" :status="wo.status" />
+          <Badge :variant="wo.kind === 'STOCK' ? 'warning' : 'neutral'">{{ WO_KIND_LABELS[wo.kind] }}</Badge>
+          <Badge v-if="wo.isOverdue" variant="error">Atrasada</Badge>
+        </template>
+      </template>
       <template #actions>
-        <div class="flex flex-wrap gap-2">
-        <BaseButton v-if="canStart" variant="primary" @click="doStart">Iniciar</BaseButton>
-        <BaseButton v-if="canConsume" variant="secondary" @click="showConsumeModal = true">Consumir material</BaseButton>
-        <BaseButton v-if="canComplete" variant="primary" @click="doComplete">Terminar OT</BaseButton>
-        <BaseButton v-if="canCancel" variant="secondary" @click="doCancel">Cancelar</BaseButton>
-        <BaseButton v-if="(canDelete) && canAdmin" variant="danger" @click="doDelete">Eliminar</BaseButton>
-      </div>
+        <div v-if="wo" class="flex flex-wrap gap-2">
+          <BaseButton v-if="wo.orderId" variant="outline" icon="lucide:shopping-bag" @click="goOrder(wo.orderId)">{{ wo.orderCode }}</BaseButton>
+          <template v-if="canWrite">
+            <BaseButton v-if="status === 'PENDING'" variant="primary" icon="lucide:play" :loading="m.start.isPending.value" @click="doStart">
+              Iniciar
+            </BaseButton>
+            <BaseButton
+              v-if="status === 'IN_PROGRESS'"
+              variant="primary"
+              icon="lucide:flag"
+              :title="pendingStages > 0 ? `${pendingStages} etapa(s) pendiente(s)` : undefined"
+              @click="doClose"
+            >
+              Cerrar
+            </BaseButton>
+            <BaseButton v-if="isOpen" variant="outline" icon="lucide:circle-x" :loading="m.cancel.isPending.value" @click="doCancel">Cancelar</BaseButton>
+          </template>
+          <BaseButton v-if="status === 'PENDING' && canAdmin" variant="danger" :loading="m.remove.isPending.value" @click="doDelete">Eliminar</BaseButton>
+        </div>
       </template>
     </PageHeader>
 
-    <div v-if="isLoading" class="text-sm text-gray-500 dark:text-gray-400">Cargando…</div>
+    <LoadingState v-if="isLoading || deleting" class="py-24" />
+    <p v-else-if="isError || !wo" class="py-16 text-center text-sm text-gray-500">No se encontró la orden de trabajo.</p>
 
-    <template v-else-if="order">
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
-        <div class="rounded-lg border p-3 border-gray-200 dark:border-gray-800">
-          <div class="text-gray-500 dark:text-gray-400">Cliente</div>
-          <div class="font-medium">{{ order.clientName ?? '—' }}</div>
-        </div>
-        <div class="rounded-lg border p-3 border-gray-200 dark:border-gray-800">
-          <div class="text-gray-500 dark:text-gray-400">Responsable</div>
-          <div class="font-medium">{{ order.assignedTo ?? '—' }}</div>
-        </div>
-        <div class="rounded-lg border p-3 border-gray-200 dark:border-gray-800">
-          <div class="text-gray-500 dark:text-gray-400">Compromiso</div>
-          <div class="font-medium">{{ formatDate(order.scheduledEnd) }}</div>
-        </div>
+    <template v-else>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatsCard
+          compact
+          title="Avance"
+          help="Porcentaje de etapas de la OT marcadas como terminadas."
+          :value="`${clampPercent(wo.progressPercent).toFixed(0)} %`"
+          :subtitle="wo.status === 'IN_PROGRESS' ? (wo.currentStageLabel ?? 'Etapas completas') : `compromiso ${formatDate(wo.dueAt)}`"
+        >
+          <template #icon><AppIcon icon="lucide:gauge" :size="20" /></template>
+        </StatsCard>
+        <StatsCard compact :title="`Estimado (${baseCurrency})`" help="Costo calculado antes de fabricar: materiales, mano de obra y gastos. No cambia aunque cambien los precios." :value="format(summary?.estimated.total)" :subtitle="wo.kind === 'ORDER' ? 'congelado del pedido' : 'costeo al crear'">
+          <template #icon><AppIcon icon="lucide:calculator" :size="20" /></template>
+        </StatsCard>
+        <StatsCard
+          compact
+          :title="`Real (${baseCurrency})`"
+          help="Lo gastado de verdad: materiales consumidos, horas registradas y gastos de esta OT."
+          :value="format(summary?.actual.total)"
+          :subtitle="`${summary?.counts.consumptions ?? 0} consumos · ${summary?.counts.laborLogs ?? 0} reg. de horas · ${summary?.counts.expenses ?? 0} gastos`"
+        >
+          <template #icon><AppIcon icon="lucide:receipt" :size="20" /></template>
+        </StatsCard>
+        <StatsCard compact title="Desviación" help="Real menos estimado. Positivo: costó más de lo previsto; negativo: costó menos." :value="formatPercentSigned(summary?.deviationPercent)" :subtitle="format(summary?.deviation.total)">
+          <template #icon><AppIcon icon="lucide:scale" :size="20" :class="deviationClass(summary?.deviation.total)" /></template>
+        </StatsCard>
       </div>
 
-      <FormSectionCard
-        title="Muebles"
-        dense
-      >
-        <ul class="space-y-2">
-          <li v-for="line in order.lines" :key="line.id" class="text-sm">
-            <span class="font-mono text-xs text-gray-500 dark:text-gray-400">{{ line.furnitureCode }}</span>
-            {{ line.furnitureName }} × {{ line.quantity }}
-          </li>
-        </ul>
-      </FormSectionCard>
+      <BaseTabs v-model="activeTab" :tabs="TABS" />
 
-      <FormSectionCard
-        title="Etapas de producción"
-        dense
-      >
-        <div v-for="stage in order.stages" :key="stage.id" class="flex items-start gap-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-900">
-          <AppIcon :icon="stageIcon(stage.status)" :size="22" :class="stage.status === 'DONE' ? 'text-success-600 dark:text-success-500' : stage.status === 'IN_PROGRESS' ? 'text-blue-light-600 dark:text-blue-light-500' : 'text-gray-400'" />
-          <div class="flex-1 min-w-0">
-            <div class="font-medium text-sm">{{ stage.label }}</div>
-            <div class="text-xs text-gray-500 dark:text-gray-400">
-              {{ STAGE_STATUS_LABELS[stage.status] }}
-              <span v-if="stage.assignee"> · {{ stage.assignee }}</span>
-            </div>
-          </div>
-          <BaseButton
-            v-if="canComplete && stage.status === 'IN_PROGRESS'"
-            variant="secondary"
-            size="sm"
-            @click="markStageDone(stage)"
-          >
-            Completar etapa
-          </BaseButton>
-        </div>
-      </FormSectionCard>
+      <ProduccionOtResumenTab v-if="activeTab === 'resumen'" :work-order="wo" :can-write="canWrite" />
+      <ProduccionOtEtapasTab v-else-if="activeTab === 'etapas'" :work-order="wo" :can-write="canWrite" @close="doClose" />
+      <ProduccionOtMaterialesTab v-else-if="activeTab === 'materiales'" v-model:return-open="returnOpen" :work-order="wo" :can-write="canWrite" />
+      <ProduccionOtHorasTab v-else-if="activeTab === 'horas'" :work-order="wo" :can-write="canWrite" />
+      <ProduccionOtGastosTab v-else-if="activeTab === 'gastos'" :work-order="wo" :can-write="canWrite" />
+      <ProduccionOtCostosTab v-else-if="activeTab === 'costos'" :work-order="wo" />
+      <ProduccionDocumentsTable v-else :fixed="{ workOrderId: wo.id }" />
 
-      <FormSectionCard
-        v-if="order.consumptions.length"
-        title="Consumo de materiales"
-        dense
-      >
-        <ul class="space-y-1 text-sm">
-          <li v-for="c in order.consumptions" :key="c.id">
-            {{ c.materialCode }} — {{ formatQty(c.quantity) }} ({{ formatDate(c.consumedAt) }})
-          </li>
-        </ul>
-      </FormSectionCard>
+      <ProduccionOtCerrarModal v-model:open="closeOpen" :work-order="wo" />
     </template>
-
-    <BaseModal v-model="showConsumeModal" size="md">
-      <template #title>Consumir material</template>
-      <div class="p-4 space-y-4">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          Registra salida de inventario vinculada a esta OT.
-        </p>
-        <FormSelect v-model="consumeMaterialId" label="Material" :options="materialOptions" />
-        <FormInput v-model.number="consumeQty" label="Cantidad" type="number" min="0.01" step="0.01" />
-      </div>
-      <template #footer>
-        <BaseButton variant="ghost" @click="showConsumeModal = false">Cancelar</BaseButton>
-        <BaseButton variant="primary" :loading="consuming" @click="doConsume">Registrar</BaseButton>
-      </template>
-    </BaseModal>
   </div>
 </template>

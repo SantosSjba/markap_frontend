@@ -67,17 +67,18 @@ function exportExcel() {
       </template>
     </ReportSectionHeader>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard compact title="Costo en proyectos" :value="formatCurrencyRounded(totals.cost, currency)" :subtitle="`${rows.length} proveedores`">
+    <!-- KPI dentro de la tarjeta de la pestaña: una columna en celular para no cortar montos -->
+    <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <StatsCard compact title="Costo" help="Costo real de las partidas asignadas a proveedores en los presupuestos vigentes. Es el monto actual." :value="formatCurrencyRounded(totals.cost, currency)" :subtitle="`${rows.length} proveedores`">
         <template #icon><AppIcon icon="lucide:shopping-cart" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Abonado" :value="formatCurrencyRounded(totals.paid, currency)" :subtitle="totals.cost ? `${Math.round((totals.paid / totals.cost) * 100)} % del costo` : 'sin costos'">
+      <StatsCard compact title="Abonado" help="Pagos ya registrados a proveedores por esas partidas." :value="formatCurrencyRounded(totals.paid, currency)" :subtitle="totals.cost ? `${Math.round((totals.paid / totals.cost) * 100)} % del costo` : 'sin costos'">
         <template #icon><AppIcon icon="lucide:hand-coins" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Saldo por pagar" :value="formatCurrencyRounded(totals.balance, currency)" :subtitle="`${rows.filter((s) => s.balance > 0).length} con saldo`">
+      <StatsCard compact title="Por pagar" help="Lo que aún falta pagar a proveedores: costo real menos lo abonado, partida por partida." :value="formatCurrencyRounded(totals.balance, currency)" :subtitle="`${rows.filter((s) => s.balance > 0).length} con saldo`">
         <template #icon><AppIcon icon="lucide:hourglass" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Compras de catálogo" :value="formatCurrencyRounded(catalog, currency)" :subtitle="periodLabel">
+      <StatsCard compact title="Catálogo" help="Compras de catálogo registradas a proveedores dentro del periodo. Se ven aparte del costo de los proyectos." :value="formatCurrencyRounded(catalog, currency)" :subtitle="periodLabel">
         <template #icon><AppIcon icon="lucide:package" :size="20" /></template>
       </StatsCard>
     </div>
@@ -99,19 +100,19 @@ function exportExcel() {
               <BaseButton v-if="s.supplierId" variant="link" :to="`${ARQUITECTURA_BASE_PATH}/materiales/proveedores/${s.supplierId}`">{{ s.name }}</BaseButton>
               <span v-else class="text-gray-700 dark:text-gray-300">{{ s.name }}</span>
             </TableCell>
-            <TableCell class="px-4 py-3 text-right tabular-nums">{{ formatCurrency(s.actualCost, currency) }}</TableCell>
+            <TableCell class="px-4 py-3 text-right whitespace-nowrap tabular-nums">{{ formatCurrency(s.actualCost, currency) }}</TableCell>
             <TableCell class="min-w-48 px-4 py-3">
               <div class="flex items-center gap-2">
                 <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
                   <div class="h-full rounded-full bg-brand-500" :style="{ width: `${paidPct(s)}%` }" />
                 </div>
-                <span class="w-24 text-right tabular-nums text-gray-600 dark:text-gray-300">{{ formatCurrency(s.paid, currency) }}</span>
+                <span class="w-24 text-right whitespace-nowrap tabular-nums text-gray-600 dark:text-gray-300">{{ formatCurrency(s.paid, currency) }}</span>
               </div>
             </TableCell>
-            <TableCell :class="['px-4 py-3 text-right tabular-nums', s.balance > 0.009 ? 'font-medium text-warning-600 dark:text-warning-400' : 'text-gray-400']">
+            <TableCell :class="['px-4 py-3 text-right whitespace-nowrap tabular-nums', s.balance > 0.009 ? 'font-medium text-warning-600 dark:text-warning-400' : 'text-gray-400']">
               {{ formatCurrency(s.balance, currency) }}
             </TableCell>
-            <TableCell class="px-4 py-3 text-right tabular-nums text-gray-500">{{ s.catalogPurchases ? formatCurrency(s.catalogPurchases, currency) : '—' }}</TableCell>
+            <TableCell class="px-4 py-3 text-right whitespace-nowrap tabular-nums text-gray-500">{{ s.catalogPurchases ? formatCurrency(s.catalogPurchases, currency) : '—' }}</TableCell>
           </TableRow>
           <TableRow v-if="!rows.length">
             <TableCell colspan="5" class="px-4 py-8 text-center text-gray-400 dark:text-gray-500">Sin proveedores con movimiento en {{ currency }}.</TableCell>

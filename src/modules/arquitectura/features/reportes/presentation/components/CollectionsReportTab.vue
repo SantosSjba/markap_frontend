@@ -83,19 +83,21 @@ function exportExcel() {
       </template>
     </ReportSectionHeader>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard compact title="Cobrado en el periodo" :value="formatCurrencyRounded(collected, currency)" :subtitle="`${rows.length} cobros`">
+    <!-- KPI dentro de la tarjeta de la pestaña: una columna en celular para no cortar montos -->
+    <div class="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <StatsCard compact title="Cobrado" help="Cobros confirmados dentro del periodo elegido, en la moneda seleccionada." :value="formatCurrencyRounded(collected, currency)" :subtitle="`${rows.length} cobros`">
         <template #icon><AppIcon icon="lucide:banknote" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Cobro promedio" :value="formatCurrencyRounded(rows.length ? collected / rows.length : 0, currency)" subtitle="por cobro">
+      <StatsCard compact title="Promedio" help="Monto cobrado en el periodo dividido entre la cantidad de cobros." :value="formatCurrencyRounded(rows.length ? collected / rows.length : 0, currency)" subtitle="por cobro">
         <template #icon><AppIcon icon="lucide:calculator" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Por cobrar hoy" :value="formatCurrencyRounded(pending, currency)" :subtitle="`${projectsWithBalance} proyectos con saldo`">
+      <StatsCard compact title="Por cobrar" help="Saldo que hoy falta cobrar en los proyectos vigentes de esta moneda. No depende del periodo." :value="formatCurrencyRounded(pending, currency)" :subtitle="`${projectsWithBalance} proyectos con saldo`">
         <template #icon><AppIcon icon="lucide:hourglass" :size="20" /></template>
       </StatsCard>
       <StatsCard
         compact
-        title="Sin tipo de cambio"
+        title="Sin cambio"
+        help="Cobros en una moneda distinta a la del proyecto que aún no tienen tipo de cambio. Hasta registrarlo, no descuentan el saldo."
         :value="String(data.alerts.unconvertedPayments)"
         :subtitle="data.alerts.unconvertedPayments ? 'no descuentan el saldo' : 'todo convertido'"
       >
@@ -124,7 +126,7 @@ function exportExcel() {
           <TableCell class="px-4 py-2.5 text-right">
             <BaseButton variant="link" size="sm" :to="`${ARQUITECTURA_BASE_PATH}/proyectos/${c.projectId}?tab=liquidacion`">{{ c.projectCode }}</BaseButton>
           </TableCell>
-          <TableCell class="px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-brand-500 dark:text-brand-400">{{ formatCurrency(c.amount, currency) }}</TableCell>
+          <TableCell class="px-4 py-2.5 text-right text-sm font-semibold whitespace-nowrap tabular-nums text-brand-500 dark:text-brand-400">{{ formatCurrency(c.amount, currency) }}</TableCell>
         </TableRow>
       </template>
       <template #total="{ column }">

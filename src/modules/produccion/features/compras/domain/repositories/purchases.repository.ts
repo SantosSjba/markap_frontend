@@ -5,6 +5,7 @@ import type {
   ListSuppliersParams,
   ProduccionPurchaseOrderDetail,
   ProduccionPurchaseOrderListItem,
+  ProduccionPurchaseOrderStats,
   ProduccionSupplierDetail,
   ProduccionSupplierListItem,
   ReceivePurchaseOrderPayload,
@@ -29,6 +30,7 @@ export interface ProduccionPurchasesRepository {
     params?: ListPurchaseOrdersParams,
   ) => Promise<{ data: ProduccionPurchaseOrderListItem[]; total: number }>
   getPurchaseOrder: (id: string) => Promise<ProduccionPurchaseOrderDetail>
+  getPurchaseOrderStats: () => Promise<ProduccionPurchaseOrderStats>
   createPurchaseOrder: (
     payload: CreatePurchaseOrderPayload,
   ) => Promise<ProduccionPurchaseOrderDetail>

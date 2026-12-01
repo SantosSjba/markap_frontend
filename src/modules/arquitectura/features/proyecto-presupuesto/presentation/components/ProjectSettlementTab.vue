@@ -107,27 +107,29 @@ const td = 'border-b border-gray-100 px-3 py-2.5 text-sm dark:border-gray-800'
       :help="HELP"
     />
     <div class="grid grid-cols-2 gap-3 xl:grid-cols-5">
-      <StatsCard compact title="Presupuesto" :value="money(s.budgetTotal)" :subtitle="s.igvTotal ? `IGV ${money(s.igvTotal)}` : 'total al cliente'">
+      <StatsCard compact title="Presupuesto" help="Total que paga el cliente según el presupuesto vigente, con IGV incluido." :value="money(s.budgetTotal)" :subtitle="s.igvTotal ? `IGV ${money(s.igvTotal)}` : 'total al cliente'">
         <template #icon><AppIcon icon="lucide:file-spreadsheet" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Cobrado" :value="money(s.totalClientPaid)" :subtitle="`${paidPct}% del total`">
+      <StatsCard compact title="Cobrado" help="Pagos del cliente ya confirmados. Los cobros programados no se suman hasta confirmarse." :value="money(s.totalClientPaid)" :subtitle="`${paidPct}% del total`">
         <template #icon><AppIcon icon="lucide:wallet" :size="20" /></template>
       </StatsCard>
       <StatsCard
         compact
         :title="overpaid ? 'Saldo a favor' : 'Por cobrar'"
+        help="Presupuesto total (con IGV) menos lo cobrado. Si el cliente pagó de más, se muestra como saldo a favor."
         :value="money(Math.abs(s.pendingToCollect))"
         :subtitle="s.scheduledPayments ? `${money(s.scheduledPayments)} programado` : overpaid ? 'cobrado de más' : 'saldo del cliente'"
       >
         <template #icon><AppIcon icon="lucide:hourglass" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Costo real" :value="money(s.totalActualCost)" :subtitle="s.supplierBalance > 0 ? `${money(s.supplierBalance)} por pagar` : 'compras'">
+      <StatsCard compact title="Costo real" help="Lo que realmente costaron las partidas, según Compras y contrataciones. Debajo, lo que falta pagar a proveedores." :value="money(s.totalActualCost)" :subtitle="s.supplierBalance > 0 ? `${money(s.supplierBalance)} por pagar` : 'compras'">
         <template #icon><AppIcon icon="lucide:shopping-cart" :size="20" /></template>
       </StatsCard>
       <StatsCard
         compact
         class="col-span-2 xl:col-span-1"
         :title="allCostsKnown ? 'Utilidad' : 'Utilidad estimada'"
+        help="Ingreso sin IGV menos el costo real y el costo previsto de lo que aún no tiene costo real. El margen es sobre el ingreso sin IGV."
         :value="money(s.milestoneUtility)"
         :subtitle="s.marginPct != null ? `${s.marginPct}% de margen${allCostsKnown ? '' : ' (estimado)'}` : 'sin presupuesto'"
       >
@@ -143,9 +145,9 @@ const td = 'border-b border-gray-100 px-3 py-2.5 text-sm dark:border-gray-800'
     <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
       <FormSectionCard class="xl:col-span-2" title="Cobros del cliente" subtitle="A cuenta, saldo y pago final" icon="lucide:banknote" show-icon>
         <template #actions>
-          <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" @click="openCreate">Registrar cobro</BaseButton>
+              <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" @click="openCreate">Registrar cobro</BaseButton>
         </template>
-        <div class="-mx-6 -mb-6 overflow-x-auto">
+        <div class="-mx-4 -mb-4 overflow-x-auto sm:-mx-6 sm:-mb-6">
           <table class="w-full min-w-max border-collapse">
             <thead class="bg-gray-50 dark:bg-gray-900">
               <tr>
@@ -163,7 +165,7 @@ const td = 'border-b border-gray-100 px-3 py-2.5 text-sm dark:border-gray-800'
                   <p class="text-gray-800 dark:text-white/90">{{ p.concept }}</p>
                   <p class="text-theme-xs text-gray-400">{{ PAYMENT_TYPE_LABELS[p.paymentType ?? 'OTHER'] ?? p.paymentType }}</p>
                 </td>
-                <td :class="[td, 'text-right tabular-nums']">
+                <td :class="[td, 'text-right whitespace-nowrap tabular-nums']">
                   <p :class="['font-medium', p.status === 'CANCELLED' ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-white/90']">
                     {{ money(p.amount, paymentCurrency(p)) }}
                   </p>
@@ -184,7 +186,7 @@ const td = 'border-b border-gray-100 px-3 py-2.5 text-sm dark:border-gray-800'
         <FormSectionCard title="Liquidación" :subtitle="`En ${currency}`" icon="lucide:scale" show-icon>
           <dl class="space-y-2 text-sm">
             <div class="flex justify-between gap-3"><dt class="text-gray-500 dark:text-gray-400">Presupuesto total</dt><dd class="font-medium tabular-nums">{{ money(s.budgetTotal) }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-gray-500 dark:text-gray-400">Cobrado a cuenta</dt><dd class="tabular-nums">{{ money(s.depositsOnAccount) }}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="flex items-center gap-1 text-gray-500 dark:text-gray-400">Cobrado a cuenta <HelpTooltip :size="13" width="w-64" text="Suma de los cobros de tipo «A cuenta» (adelantos y pagos parciales) ya cobrados." /></dt><dd class="tabular-nums">{{ money(s.depositsOnAccount) }}</dd></div>
             <div class="flex justify-between gap-3"><dt class="text-gray-500 dark:text-gray-400">Total cobrado</dt><dd class="tabular-nums">{{ money(s.totalClientPaid) }}</dd></div>
             <div v-for="c in s.paidByCurrency" :key="c.currency" class="flex justify-between gap-3 ps-3 text-theme-xs">
               <dt class="text-gray-400">incluye cobros en {{ c.currency }}</dt><dd class="tabular-nums text-gray-500">{{ money(c.amount, c.currency) }}</dd>
@@ -203,7 +205,7 @@ const td = 'border-b border-gray-100 px-3 py-2.5 text-sm dark:border-gray-800'
               <dd class="tabular-nums">{{ money(s.pendingCost) }}</dd>
             </div>
             <div class="flex justify-between gap-3"><dt class="text-gray-500 dark:text-gray-400">Abonado a proveedores</dt><dd class="tabular-nums">{{ money(s.totalSupplierPayments) }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-gray-500 dark:text-gray-400">Saldo con proveedores</dt><dd class="tabular-nums">{{ money(s.supplierBalance) }}</dd></div>
+            <div class="flex justify-between gap-3"><dt class="flex items-center gap-1 text-gray-500 dark:text-gray-400">Saldo con proveedores <HelpTooltip :size="13" width="w-64" text="Costo real − abonado: lo que aún falta pagar a proveedores y contratistas." /></dt><dd class="tabular-nums">{{ money(s.supplierBalance) }}</dd></div>
             <div class="flex justify-between gap-3 border-t border-gray-100 pt-2 dark:border-gray-800">
               <dt class="font-medium text-gray-800 dark:text-white/90">{{ allCostsKnown ? 'Utilidad del proyecto' : 'Utilidad estimada' }}</dt>
               <dd :class="['font-semibold tabular-nums', s.milestoneUtility < 0 ? 'text-error-500' : 'text-success-600 dark:text-success-400']">{{ money(s.milestoneUtility) }}</dd>

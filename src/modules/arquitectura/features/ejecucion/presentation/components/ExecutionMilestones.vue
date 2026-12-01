@@ -77,7 +77,7 @@ const actionsFor = (m: ArquitecturaExecutionMilestoneDto) =>
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <p class="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
         {{ milestones.filter((m) => m.completedAt).length }} de {{ milestones.length }} hitos cumplidos · también aparecen en el Cronograma
         <HelpTooltip
@@ -86,7 +86,7 @@ const actionsFor = (m: ArquitecturaExecutionMilestoneDto) =>
           width="w-72"
         />
       </p>
-      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" @click="openForm()">Nuevo hito</BaseButton>
+      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" class="w-full sm:w-auto" @click="openForm()">Nuevo hito</BaseButton>
     </div>
 
     <div v-if="!sorted.length" class="rounded-xl border border-dashed border-gray-200 py-12 text-center text-sm text-gray-400 dark:border-gray-800 dark:text-gray-500">
@@ -116,7 +116,7 @@ const actionsFor = (m: ArquitecturaExecutionMilestoneDto) =>
     <BaseModal v-model="formOpen" :title="editing ? 'Editar hito' : 'Nuevo hito'" size="sm">
       <form :id="FORM_ID" class="space-y-4" @submit.prevent="onSubmit">
         <FormInput v-bind="binds.title" label="Hito" placeholder="Ej. Vaciado de losa del segundo nivel" required />
-        <FormInput v-bind="binds.plannedDate" type="date" label="Fecha planificada" required />
+        <FormInput v-bind="binds.plannedDate" type="date" label="Fecha planificada" help="Día en que debe cumplirse. Si pasa sin marcarlo cumplido, aparece como «Atrasado»." required />
       </form>
       <template #footer>
         <div class="flex justify-end gap-2">

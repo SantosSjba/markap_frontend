@@ -6,12 +6,8 @@ export const produccionVentasRoutes: RouteRecordRaw[] = [
     component: () => import('../views/ProduccionCotizacionesView.vue'),
     meta: { title: 'Cotizaciones' },
   },
-  {
-    path: 'cotizaciones/nueva',
-    name: 'produccion-ventas-cotizacion-nueva',
-    component: () => import('../views/ProduccionCotizacionNuevaView.vue'),
-    meta: { title: 'Nueva cotización' },
-  },
+  // Ruta antigua: la cabecera se crea en un modal del listado
+  { path: 'cotizaciones/nueva', redirect: (to) => ({ path: '/produccion/ventas/cotizaciones', query: { ...to.query, new: '1' } }) },
   {
     path: 'cotizaciones/:id',
     name: 'produccion-ventas-cotizacion-detalle',

@@ -122,21 +122,22 @@ const onSubmit = handleSubmit(async (v) => {
   <BaseModal v-model="open" :title="payment ? 'Editar cobro' : 'Registrar cobro del cliente'" size="md">
     <form id="client-payment-form" class="grid grid-cols-1 gap-4 p-1 sm:grid-cols-2" novalidate @submit.prevent="onSubmit">
       <FormInput v-bind="conceptB" class="sm:col-span-2" label="Concepto" placeholder="Ej. Adelanto 50% — transferencia BCP" :error="errors.concept" required />
-      <FormInput v-bind="paidAtB" type="date" label="Fecha" :error="errors.paidAt" required />
-      <FormSelect v-bind="typeB" label="Tipo" :options="PAYMENT_TYPE_OPTIONS" />
-      <FormInput v-bind="amountB" type="number" inputmode="decimal" label="Monto" :error="errors.amount" required />
-      <FormSelect v-bind="currencyB" label="Moneda" :options="currencyOptions" />
+      <FormInput v-bind="paidAtB" type="date" label="Fecha" help="Día en que el cliente pagó. Si el cobro está «Programado», la fecha en que se espera cobrar." :error="errors.paidAt" required />
+      <FormSelect v-bind="typeB" label="Tipo" help="«A cuenta» son adelantos o pagos parciales y se suman en «Cobrado a cuenta»; «Saldo» y «Pago final» cierran lo que faltaba." :options="PAYMENT_TYPE_OPTIONS" />
+      <FormInput v-bind="amountB" type="number" inputmode="decimal" label="Monto" help="Lo que pagó el cliente, en la moneda elegida al lado. Ej.: 5000." :error="errors.amount" required />
+      <FormSelect v-bind="currencyB" label="Moneda" help="Moneda en que pagó el cliente. Si no es la del presupuesto, se pide el tipo de cambio para convertirlo." :options="currencyOptions" />
       <FormInput
         v-if="otherCurrency"
         v-bind="rateB"
         type="number"
         inputmode="decimal"
         label="Tipo de cambio del día"
+        help="Soles por 1 unidad de la otra moneda ese día (ej. 3.75). Si lo deja vacío se usa el del presupuesto."
         :placeholder="budgetExchangeRate ? String(budgetExchangeRate) : '3.75'"
         :hint="equivalent ? `Equivale a ${equivalent}` : 'Sin tipo de cambio no se descuenta del saldo'"
         :error="errors.exchangeRate"
       />
-      <FormSelect v-bind="statusB" label="Estado" :options="STATUS_OPTIONS" />
+      <FormSelect v-bind="statusB" label="Estado" help="«Cobrado» descuenta el saldo del cliente. «Programado» es un cobro futuro que aún no descuenta. «Anulado» no cuenta." :options="STATUS_OPTIONS" />
     </form>
     <template #footer>
       <div class="flex justify-end gap-2">

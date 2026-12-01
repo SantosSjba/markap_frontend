@@ -47,7 +47,11 @@ import DocumentUploadModal from './DocumentUploadModal.vue'
  * se usa dentro de la ficha del proyecto (sin columna ni filtro de proyecto).
  */
 
-const props = defineProps<{ projectId?: string }>()
+const props = defineProps<{
+  projectId?: string
+  /** El botón «Subir documentos» lo pinta el padre (p. ej. en el PageHeader); se abre con `openUpload()`. */
+  hideUploadButton?: boolean
+}>()
 const type = defineModel<'ALL' | ArquitecturaDocumentType>('type', { default: 'ALL' })
 const router = useRouter()
 
@@ -83,7 +87,7 @@ const projectOptions = computed(() => [{ value: '', label: 'Todos los proyectos'
 
 const columns = computed(() => [
   { key: 'doc', label: 'Documento', align: 'left' as const },
-  { key: 'type', label: 'Tipo', align: 'left' as const },
+  { key: 'type', label: 'Tipo', align: 'left' as const, help: 'Clase de documento: contrato, plano, render, memoria descriptiva, factura o acta.' },
   ...(fixedProject.value ? [] : [{ key: 'project', label: 'Proyecto', align: 'left' as const }]),
   { key: 'date', label: 'Fecha', align: 'left' as const },
   { key: 'actions', label: '', align: 'right' as const },
@@ -113,6 +117,7 @@ const HELP: HelpTooltipItem[] = [
 const { openStoredFile, hasStoredFile } = useOpenStoredFile(ARQUITECTURA_APP_SLUG)
 const open = (d: ArquitecturaDocumentRow) => openStoredFile({ archivoId: d.archivoId, url: d.downloadUrl ?? d.fileUrl, filePath: d.fileUrl })
 const uploadOpen = ref(false)
+defineExpose({ openUpload: () => (uploadOpen.value = true) })
 
 const editing = ref<ArquitecturaDocumentRow | null>(null)
 const editOpen = computed({ get: () => editing.value !== null, set: (v) => { if (!v) editing.value = null } })
@@ -151,11 +156,15 @@ const actionsFor = (d: ArquitecturaDocumentRow) => {
       subtitle="Contratos, planos, renders, facturas y actas, ordenados por tipo."
       help-title="¿Qué va en cada tipo?"
       :help="HELP"
-    />
-    <div class="flex flex-wrap items-center gap-3">
+      class="max-sm:[&>div:last-child]:w-full"
+    >
+      <template v-if="canWrite && !hideUploadButton" #actions>
+        <BaseButton variant="primary" size="sm" icon="lucide:upload" class="w-full sm:w-auto" @click="uploadOpen = true">Subir documentos</BaseButton>
+      </template>
+    </SectionIntro>
+    <div class="flex items-center gap-3">
       <div class="min-w-0 flex-1 overflow-x-auto"><BaseTabs v-model="type" :tabs="tabs" variant="segmented" /></div>
-      <HelpTooltip v-if="!fixedProject" title="¿Qué va en cada tipo?" :items="HELP" width="w-96" align="end" />
-      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:upload" @click="uploadOpen = true">Subir documentos</BaseButton>
+      <HelpTooltip v-if="!fixedProject" title="¿Qué va en cada tipo?" :items="HELP" width="w-96" align="end" class="shrink-0" />
     </div>
 
     <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
@@ -166,7 +175,7 @@ const actionsFor = (d: ArquitecturaDocumentRow) => {
       <template v-else>
         <DataTable :columns="columns" :data="rows" row-key="id" :loading="isLoading || isFetching" :empty-text="type === 'ALL' ? 'Aún no hay documentos.' : `No hay ${DOCUMENT_TYPE_PLURALS[type]}.`">
           <template #toolbar>
-            <div class="min-w-0 flex-1"><SearchInput v-model="searchInput" :placeholder="fixedProject ? 'Buscar por título...' : 'Buscar por título o proyecto...'" /></div>
+            <div class="min-w-0 flex-1 sm:min-w-56"><SearchInput v-model="searchInput" :placeholder="fixedProject ? 'Buscar por título...' : 'Buscar por título o proyecto...'" /></div>
             <div v-if="!fixedProject" class="w-full min-w-0 sm:w-[260px]"><FormCombobox v-model="filterProject" :options="projectOptions" placeholder="Todos los proyectos" /></div>
           </template>
           <template #row="{ row }">
@@ -203,7 +212,12 @@ const actionsFor = (d: ArquitecturaDocumentRow) => {
     <BaseModal v-model="editOpen" title="Editar documento" size="sm">
       <div class="space-y-4 p-1">
         <FormInput v-model="editDraft.title" label="Título" required />
-        <FormSelect v-model="editDraft.docType" label="Tipo" :options="DOCUMENT_TYPE_FORM_OPTIONS" />
+        <FormSelect
+          v-model="editDraft.docType"
+          label="Tipo"
+          help="Cambia el grupo en que se lista el documento (Contratos, Planos, Renders…). El archivo no se modifica."
+          :options="DOCUMENT_TYPE_FORM_OPTIONS"
+        />
       </div>
       <template #footer>
         <div class="flex justify-end gap-2">

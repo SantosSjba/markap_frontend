@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '../ui/HelpTooltip.vue'
 import { useId } from 'vue'
 import { Checkbox } from '../../ui/checkbox'
 /**
@@ -8,6 +9,8 @@ import { Checkbox } from '../../ui/checkbox'
 interface Props {
   modelValue: boolean
   label?: string
+  /** Ayuda breve junto a la etiqueta: ícono «?» que explica el campo (hover, foco o toque). */
+  help?: string
   description?: string
   disabled?: boolean
   id?: string
@@ -42,6 +45,7 @@ const handleChange = (value: boolean | 'indeterminate') => {
     />
 
     <div v-if="label || description" class="flex flex-col gap-0.5">
+      <div class="flex items-center gap-1.5">
       <label
         :for="inputId"
         class="text-sm font-medium"
@@ -53,6 +57,8 @@ const handleChange = (value: boolean | 'indeterminate') => {
       >
         {{ label }}
       </label>
+      <HelpTooltip v-if="help && label" :title="label" :text="help" :size="14" width="w-72" align="start" />
+      </div>
       <p v-if="description" class="text-sm text-gray-500 dark:text-gray-400">
         {{ description }}
       </p>

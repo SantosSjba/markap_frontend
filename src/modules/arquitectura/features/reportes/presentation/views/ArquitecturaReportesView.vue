@@ -74,19 +74,20 @@ const supplierBalance = computed(() =>
     </PageHeader>
 
     <!-- Resumen -->
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatsCard compact title="Proyectos nuevos" :value="String(d?.kpis.newProjects ?? 0)" :subtitle="label" :loading="query.isPending.value">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatsCard compact title="Proyectos" help="Proyectos creados dentro del periodo elegido arriba." :value="String(d?.kpis.newProjects ?? 0)" :subtitle="label" :loading="query.isPending.value">
         <template #icon><AppIcon icon="lucide:folder-plus" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Cobrado" :value="collected.main" :subtitle="collected.rest || label" :loading="query.isPending.value">
+      <StatsCard compact title="Cobrado" help="Cobros confirmados dentro del periodo elegido, en su moneda original." :value="collected.main" :subtitle="collected.rest || label" :loading="query.isPending.value">
         <template #icon><AppIcon icon="lucide:banknote" :size="20" /></template>
       </StatsCard>
-      <StatsCard compact title="Por cobrar hoy" :value="pending.main" :subtitle="pending.rest || 'saldo de clientes'" :loading="query.isPending.value">
+      <StatsCard compact title="Por cobrar" help="Lo que hoy falta cobrar a los clientes en los proyectos vigentes. Es el saldo actual: no depende del periodo." :value="pending.main" :subtitle="pending.rest || 'saldo de clientes'" :loading="query.isPending.value">
         <template #icon><AppIcon icon="lucide:hourglass" :size="20" /></template>
       </StatsCard>
       <StatsCard
         compact
-        title="Saldo con proveedores"
+        title="Por pagar"
+        help="Saldo que hoy se debe a proveedores según Compras y contrataciones (costo menos lo abonado)."
         :value="supplierBalance.main"
         :subtitle="supplierBalance.rest || 'por pagar hoy'"
         :loading="query.isPending.value"

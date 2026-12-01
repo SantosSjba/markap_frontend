@@ -87,10 +87,10 @@ const dates = (t: ArquitecturaExecutionTaskDto) =>
 
 const columns = [
   { key: 'title', label: 'Tarea' },
-  { key: 'phase', label: 'Fase' },
-  { key: 'status', label: 'Estado' },
+  { key: 'phase', label: 'Fase', help: 'Parte de la obra a la que pertenece: Diseño, Compras, Construcción o Acabados.' },
+  { key: 'status', label: 'Estado', help: 'Por hacer, En curso, Bloqueado (espera algo externo) o Hecho.' },
   { key: 'dates', label: 'Fechas' },
-  { key: 'progress', label: 'Avance' },
+  { key: 'progress', label: 'Avance', help: 'Cuánto de la tarea ya está hecho, de 0 a 100 %. Una tarea Hecha cuenta como 100 %.' },
   { key: 'actions', label: '', align: 'right' as const },
 ]
 const asTask = (row: unknown) => row as ArquitecturaExecutionTaskDto
@@ -99,10 +99,10 @@ const asTask = (row: unknown) => row as ArquitecturaExecutionTaskDto
 <template>
   <div class="space-y-4">
     <div class="flex flex-wrap items-center gap-3">
-      <BaseTabs v-model="mode" :tabs="MODE_TABS" variant="segmented" />
+      <div class="max-w-full overflow-x-auto"><BaseTabs v-model="mode" :tabs="MODE_TABS" variant="segmented" /></div>
       <div class="w-full min-w-0 sm:w-[200px]"><FormSelect v-model="phase" :options="phaseOptions" /></div>
       <HelpTooltip title="Tareas de obra" :items="HELP" width="w-80" />
-      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" class="sm:ml-auto" @click="openCreate()">Nueva tarea</BaseButton>
+      <BaseButton v-if="canWrite" variant="primary" size="sm" icon="lucide:plus" class="flex-1 sm:ml-auto sm:flex-none" @click="openCreate()">Nueva tarea</BaseButton>
     </div>
 
     <!-- Tablero -->
