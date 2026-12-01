@@ -5,6 +5,7 @@ import type {
   CreateContabilidadJournalBody,
   ListContabilidadJournalParams,
   UpdateContabilidadJournalBody,
+  ReverseContabilidadJournalBody,
 } from '../journal.types'
 export interface ContabilidadJournalRepository {
   list(params: ListContabilidadJournalParams): Promise<ContabilidadJournalListResponse>
@@ -16,5 +17,5 @@ export interface ContabilidadJournalRepository {
   ): Promise<ContabilidadJournalEntryDetailDTO>
   deleteDraft(id: string): Promise<void>
   post(id: string): Promise<ContabilidadJournalEntryDetailDTO>
-  reverse(id: string): Promise<ContabilidadJournalEntryDetailDTO>
+  reverse(id: string, body?: ReverseContabilidadJournalBody): Promise<ContabilidadJournalEntryDetailDTO>
 }

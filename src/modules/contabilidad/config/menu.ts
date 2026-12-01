@@ -350,7 +350,7 @@ export const CONTABILIDAD_MENUS: MenuItem[] = [
   {
     id: 'contabilidad-reportes-financieros',
     label: 'Reportes financieros',
-    icon: 'pie-chart',
+    icon: 'chart-pie',
     path: null,
     order: 8,
     children: [

@@ -24,6 +24,21 @@ export const contabilidadExchangeRatesApiRepository: ContabilidadExchangeRatesRe
       )
       .then((r) => r.data),
 
+  // El backend expone POST (crear o actualizar); antes se usaba PUT y fallaba.
   upsertRate: (body) =>
-    apiClient.put(`/contabilidad-extensions/exchange-rates?${qs()}`, body).then((r) => r.data),
+    apiClient.post(`/contabilidad-extensions/exchange-rates?${qs()}`, body).then((r) => r.data),
+
+  deleteRate: (id) =>
+    apiClient.delete(`/contabilidad-extensions/exchange-rates/${id}?${qs()}`).then((r) => r.data),
+
+  resolveRate: (params) =>
+    apiClient
+      .get(
+        `/contabilidad-extensions/exchange-rates/resolve?${qs({
+          currencyCode: params.currencyCode,
+          date: params.date,
+          nature: params.nature,
+        })}`,
+      )
+      .then((r) => r.data),
 }

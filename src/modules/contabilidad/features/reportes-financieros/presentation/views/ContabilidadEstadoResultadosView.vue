@@ -1,107 +1,152 @@
 <script setup lang="ts">
-import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
-import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
+import BaseAlert from '@shared/presentation/components/ui/BaseAlert.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
+import BaseTabs from '@shared/presentation/components/ui/BaseTabs.vue'
+import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
-import { useContabilidadActivePeriod } from '../../../../presentation/composables/useContabilidadActivePeriod'
-import { formatPen } from '../../../asientos/domain/journal.utils'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
+import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
+import FinancialReportToolbar from '../components/FinancialReportToolbar.vue'
+import StatementTable, { type StatementTableRow } from '../components/StatementTable.vue'
+import { useFinancialReportFilters } from '../composables/useFinancialReportFilters'
 import { useContabilidadIncomeStatement } from '../composables/useContabilidadFinancialStatements'
 import { useContabilidadFinancialExport } from '../composables/useContabilidadFinancialExport'
-import FinancialStatementSection from '../components/FinancialStatementSection.vue'
-const { activePeriod } = useContabilidadActivePeriod()
-const periodId = computed(() => activePeriod.value?.id)
+import type { FinancialExportFormat } from '../../domain/financial-export.types'
+import type { IncomeStatementFormat } from '../../domain/financial.types'
+import { INCOME_FORMAT_HELP, INCOME_ROW_HELP } from '../../domain/report-labels'
+import { formatPen, selectionSubtitle } from '../../domain/report-format'
 
-const { data, isLoading, isError, refetch } = useContabilidadIncomeStatement(periodId)
-const showPrior = computed(() => Boolean(data.value?.priorPeriodId))
-const { exportFinancialStatement, isExporting } = useContabilidadFinancialExport()
+const route = useRoute()
+const router = useRouter()
 
-function exportExcel() {
-  if (!periodId.value) return
-  void exportFinancialStatement('income-statement', periodId.value, 'excel')
+const tabs = [
+  { id: 'naturaleza', label: 'Por naturaleza', icon: 'lucide:layers' },
+  { id: 'funcion', label: 'Por función', icon: 'lucide:network' },
+] as const
+type Tab = (typeof tabs)[number]['id']
+const activeTab = computed<Tab>({
+  get: () => (route.query.tab === 'funcion' ? 'funcion' : 'naturaleza'),
+  set: (tab) => void router.replace({ query: { ...route.query, tab } }),
+})
+const format = computed<IncomeStatementFormat>(() => (activeTab.value === 'funcion' ? 'FUNCION' : 'NATURALEZA'))
+
+const detail = ref<'resumen' | 'cuentas'>('resumen')
+const detailTabs = [
+  { id: 'resumen' as const, label: 'Resumen' },
+  { id: 'cuentas' as const, label: 'Con cuentas' },
+]
+
+const filters = useFinancialReportFilters()
+const { query } = filters
+const { data, isLoading, isFetching, isError, error, refetch } = useContabilidadIncomeStatement(query, format)
+const { exportReport, exportingFormat } = useContabilidadFinancialExport()
+
+const showPrior = computed(() => Boolean(data.value?.selection.prior))
+const subtitle = computed(() =>
+  selectionSubtitle(data.value?.selection, {
+    entityName: filters.showEntitySelector.value ? data.value?.selection.legalName : undefined,
+  }),
+)
+
+const rows = computed<StatementTableRow[]>(() =>
+  (data.value?.rows ?? []).flatMap((r) => {
+    const row: StatementTableRow = {
+      key: r.key,
+      label: r.label,
+      amount: r.amount,
+      priorAmount: r.priorAmount,
+      kind: r.kind,
+      help: INCOME_ROW_HELP[r.key],
+    }
+    if (detail.value !== 'cuentas' || r.kind !== 'line' || !r.accounts?.length) return [row]
+    return [
+      row,
+      ...r.accounts.map((a) => ({
+        key: `${r.key}-${a.accountId}`,
+        code: a.accountCode,
+        label: a.accountName,
+        amount: a.amount,
+        priorAmount: a.priorAmount,
+        indent: 1,
+      })),
+    ]
+  }),
+)
+
+function rowAmount(key: string) {
+  return data.value?.rows.find((r) => r.key === key)?.amount ?? null
 }
 
-function exportPdf() {
-  if (!periodId.value) return
-  void exportFinancialStatement('income-statement', periodId.value, 'pdf')
+function onExport(fmt: FinancialExportFormat) {
+  if (!query.value) return
+  void exportReport({ kind: 'income-statement', format: fmt, query: query.value, statementFormat: format.value })
 }
 </script>
 
 <template>
-  <div class="financial-report-print w-full space-y-6">
+  <div class="w-full space-y-5">
     <PageHeader
       icon="lucide:trending-up"
       title="Estado de resultados"
-      subtitle="Ingresos y gastos del periodo con comparativo mensual"
-    >
-      <template #actions>
-        <div class="flex flex-wrap gap-2 print:hidden">
-          <BaseButton
-            variant="secondary"
-            :disabled="!activePeriod"
-            :loading="isExporting('income-statement', 'excel')"
-            @click="exportExcel"
-          >
-            <AppIcon icon="lucide:file-spreadsheet" :size="16" class="mr-1" />
-            Excel
-          </BaseButton>
-          <BaseButton
-            variant="secondary"
-            :disabled="!activePeriod"
-            :loading="isExporting('income-statement', 'pdf')"
-            @click="exportPdf"
-          >
-            <AppIcon icon="lucide:file-text" :size="16" class="mr-1" />
-            PDF
-          </BaseButton>
-        </div>
-      </template>
-    </PageHeader>
+      :subtitle="subtitle || 'Ingresos, costos y gastos del periodo'"
+      :help-items="INCOME_FORMAT_HELP"
+    />
 
-    <p v-if="!activePeriod" class="text-sm text-warning-600 dark:text-orange-400">
-      Configure el periodo activo en Configuración ? Contexto contable.
-    </p>
+    <FinancialReportToolbar :filters="filters" :exporting="exportingFormat" :can-export="Boolean(data)" @export="onExport" />
+
+    <BaseAlert v-if="filters.missingPeriod.value" type="warning">
+      El periodo elegido no existe en el calendario contable de la empresa. Créelo en Periodos o elija otro mes.
+    </BaseAlert>
+
+    <BaseTabs v-model="activeTab" :tabs="tabs" />
 
     <LoadingState v-if="isLoading" />
 
-    <div v-else-if="isError" class="text-center py-8">
-      <BaseButton @click="refetch()" variant="link">Reintentar</BaseButton>
-    </div>
+    <BaseAlert v-else-if="isError" type="error" title="No se pudo cargar el estado de resultados">
+      {{ getApiErrorMessage(error) }}
+      <BaseButton variant="link" size="sm" @click="refetch()">Reintentar</BaseButton>
+    </BaseAlert>
 
     <template v-else-if="data">
-      <FinancialStatementSection
-        title="Ingresos"
-        :lines="data.income.lines"
-        :total="data.income.total"
-        :show-prior="showPrior"
-      />
-      <FinancialStatementSection
-        title="Gastos"
-        :lines="data.expenses.lines"
-        :total="data.expenses.total"
-        :show-prior="showPrior"
-      />
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" :class="{ 'opacity-60': isFetching }">
+        <StatsCard compact title="Ventas netas" :help="INCOME_ROW_HELP.VENTAS_NETAS" :value="formatPen(rowAmount('VENTAS_NETAS'))">
+          <template #icon><AppIcon icon="lucide:shopping-bag" :size="20" /></template>
+        </StatsCard>
+        <StatsCard compact title="Utilidad bruta" :help="INCOME_ROW_HELP.UTILIDAD_BRUTA" :value="formatPen(rowAmount('UTILIDAD_BRUTA'))">
+          <template #icon><AppIcon icon="lucide:chart-column" :size="20" /></template>
+        </StatsCard>
+        <StatsCard compact title="Utilidad operativa" :help="INCOME_ROW_HELP.UTILIDAD_OPERATIVA" :value="formatPen(rowAmount('UTILIDAD_OPERATIVA'))">
+          <template #icon><AppIcon icon="lucide:briefcase" :size="20" /></template>
+        </StatsCard>
+        <StatsCard
+          compact
+          title="Resultado neto"
+          :help="INCOME_ROW_HELP.RESULTADO_NETO"
+          :value="formatPen(data.netIncome)"
+          :subtitle="data.priorNetIncome != null ? `antes ${formatPen(data.priorNetIncome)}` : undefined"
+        >
+          <template #icon><AppIcon icon="lucide:trending-up" :size="20" /></template>
+        </StatsCard>
+      </div>
 
-      <BaseCard padding="sm" class="flex flex-wrap gap-8 flex-row">
-        <div>
-          <span class="text-sm text-gray-500 dark:text-gray-400">Utilidad neta del periodo</span>
-          <p class="font-mono font-bold text-xl mt-1">{{ formatPen(data.netIncome) }}</p>
-        </div>
-        <div v-if="data.priorNetIncome != null">
-          <span class="text-sm text-gray-500 dark:text-gray-400">Periodo anterior</span>
-          <p class="font-mono font-semibold text-lg mt-1">{{ formatPen(data.priorNetIncome) }}</p>
-        </div>
-      </BaseCard>
+      <div :class="{ 'opacity-60': isFetching }">
+        <StatementTable
+          :title="data.formatLabel || (format === 'FUNCION' ? 'Por función' : 'Por naturaleza')"
+          help="Formato SMV: cada subtotal suma las filas anteriores. Los costos y gastos van entre paréntesis porque reducen el resultado."
+          :rows="rows"
+          :show-prior="showPrior"
+          :current-label="data.selection.current.label"
+          :prior-label="data.selection.prior?.label"
+          empty-text="Sin ingresos ni gastos en el periodo."
+        >
+          <template #actions>
+            <BaseTabs v-model="detail" :tabs="detailTabs" variant="segmented" />
+          </template>
+        </StatementTable>
+      </div>
     </template>
   </div>
 </template>
-
-<style scoped>
-@media print {
-  .financial-report-print {
-    max-width: none;
-    padding: 0;
-  }
-}
-</style>

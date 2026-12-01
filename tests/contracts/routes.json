@@ -919,6 +919,15 @@
     "redirect": null
   },
   {
+    "path": "/contabilidad/compras/comprobantes/:id",
+    "name": "contabilidad-compras-comprobante-detalle",
+    "meta": {
+      "title": "Comprobante de compra",
+      "menuPath": "/contabilidad/compras/facturas"
+    },
+    "redirect": null
+  },
+  {
     "path": "/contabilidad/compras/facturas",
     "name": "contabilidad-compras-facturas",
     "meta": {
@@ -927,10 +936,19 @@
     "redirect": null
   },
   {
+    "path": "/contabilidad/compras/facturas/nueva",
+    "name": "contabilidad-compras-comprobante-nuevo",
+    "meta": {
+      "title": "Registrar compra"
+    },
+    "redirect": null
+  },
+  {
     "path": "/contabilidad/compras/notas-credito",
     "name": "contabilidad-compras-notas-credito",
     "meta": {
-      "title": "Notas de crédito"
+      "title": "Notas de crédito",
+      "noteKind": "CREDIT"
     },
     "redirect": null
   },
@@ -938,7 +956,8 @@
     "path": "/contabilidad/compras/notas-debito",
     "name": "contabilidad-compras-notas-debito",
     "meta": {
-      "title": "Notas de débito"
+      "title": "Notas de débito",
+      "noteKind": "DEBIT"
     },
     "redirect": null
   },
@@ -962,7 +981,7 @@
     "path": "/contabilidad/compras/registrar",
     "name": "",
     "meta": {},
-    "redirect": "/contabilidad/compras/facturas"
+    "redirect": "/contabilidad/compras/facturas/nueva"
   },
   {
     "path": "/contabilidad/configuracion",
@@ -1404,6 +1423,15 @@
     "redirect": null
   },
   {
+    "path": "/contabilidad/ventas/boletas/nueva",
+    "name": "contabilidad-ventas-boleta-nueva",
+    "meta": {
+      "title": "Nueva boleta de venta",
+      "documentType": "BOLETA"
+    },
+    "redirect": null
+  },
+  {
     "path": "/contabilidad/ventas/clientes",
     "name": "contabilidad-ventas-clientes",
     "meta": {
@@ -1420,6 +1448,21 @@
     "redirect": null
   },
   {
+    "path": "/contabilidad/ventas/comprobantes/:id",
+    "name": "contabilidad-ventas-comprobante-detalle",
+    "meta": {
+      "title": "Comprobante de venta",
+      "menuPath": "/contabilidad/ventas/facturas",
+      "menuPathByQuery": {
+        "key": "tipo",
+        "paths": {
+          "BOLETA": "/contabilidad/ventas/boletas"
+        }
+      }
+    },
+    "redirect": null
+  },
+  {
     "path": "/contabilidad/ventas/facturas",
     "name": "contabilidad-ventas-facturas",
     "meta": {
@@ -1429,10 +1472,20 @@
     "redirect": null
   },
   {
+    "path": "/contabilidad/ventas/facturas/nueva",
+    "name": "contabilidad-ventas-factura-nueva",
+    "meta": {
+      "title": "Nueva factura de venta",
+      "documentType": "FACTURA"
+    },
+    "redirect": null
+  },
+  {
     "path": "/contabilidad/ventas/notas-credito",
     "name": "contabilidad-ventas-notas-credito",
     "meta": {
-      "title": "Notas de crédito"
+      "title": "Notas de crédito",
+      "noteKind": "CREDIT"
     },
     "redirect": null
   },
@@ -1440,7 +1493,8 @@
     "path": "/contabilidad/ventas/notas-debito",
     "name": "contabilidad-ventas-notas-debito",
     "meta": {
-      "title": "Notas de débito"
+      "title": "Notas de débito",
+      "noteKind": "DEBIT"
     },
     "redirect": null
   },
@@ -1448,7 +1502,7 @@
     "path": "/contabilidad/ventas/nueva-factura",
     "name": "",
     "meta": {},
-    "redirect": "/contabilidad/ventas/facturas"
+    "redirect": "/contabilidad/ventas/facturas/nueva"
   },
   {
     "path": "/dashboard",

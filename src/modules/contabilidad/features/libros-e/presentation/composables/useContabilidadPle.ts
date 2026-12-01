@@ -3,6 +3,7 @@ import { useService } from '@shared/presentation/di/services'
 import { invalidateModuleQueries } from '@shared/utils/invalidateModuleQueries'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, type Ref } from 'vue'
+import type { ContabilidadSireBook, ContabilidadSireOpportunity } from '../../domain/ple.types'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { downloadBlobFile } from '@shared/infrastructure/browser/download-file'
@@ -14,6 +15,7 @@ export const contabilidadPleKeys = {
     [...contabilidadPleKeys.root, 'export-logs', periodId] as const,
   libroMayor: (periodId?: string, accountId?: string) =>
     [...contabilidadPleKeys.root, 'libro-mayor', periodId, accountId] as const,
+  register: (kind: string, periodId?: string) => [...contabilidadPleKeys.root, 'register', kind, periodId] as const,
 }
 
 export function useContabilidadPleBooks() {
@@ -82,5 +84,79 @@ export function useContabilidadDownloadPleZip() {
       void markapAlert.toast.success('ZIP PLE descargado')
     },
     onError: (e) => void markapAlert.toast.error('No se pudo descargar ZIP', getApiErrorMessage(e)),
+  })
+}
+
+export function useContabilidadSalesRegister(periodId: Ref<string | undefined>) {
+  const pleRepository = useService(pleRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => contabilidadPleKeys.register('sales', periodId.value)),
+    queryFn: () => pleRepository.listSalesRegister(periodId.value!),
+    enabled: computed(() => Boolean(periodId.value)),
+    staleTime: 15_000,
+  })
+}
+
+export function useContabilidadPurchaseRegister(periodId: Ref<string | undefined>) {
+  const pleRepository = useService(pleRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => contabilidadPleKeys.register('purchases', periodId.value)),
+    queryFn: () => pleRepository.listPurchaseRegister(periodId.value!),
+    enabled: computed(() => Boolean(periodId.value)),
+    staleTime: 15_000,
+  })
+}
+
+export function useContabilidadTreasuryRegister(periodId: Ref<string | undefined>, sourceType: 'CASH' | 'BANK') {
+  const pleRepository = useService(pleRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => contabilidadPleKeys.register(sourceType, periodId.value)),
+    queryFn: () => pleRepository.listTreasuryMovements(periodId.value!, sourceType),
+    enabled: computed(() => Boolean(periodId.value)),
+    staleTime: 15_000,
+  })
+}
+
+/** Descarga un libro PLE con su nombre oficial. */
+export function useContabilidadDownloadPleBook() {
+  const pleRepository = useService(pleRepositoryKey)
+  return useMutation({
+    mutationFn: ({ periodId, bookCode }: { periodId: string; bookCode: string }) =>
+      pleRepository.generateBook(periodId, bookCode),
+    onSuccess: (file) => {
+      if (file.issues?.some((i) => i.severity === 'error')) {
+        void markapAlert.toast.warning('El libro tiene errores de validación', 'Revise el detalle antes de presentarlo.')
+      }
+      downloadBlobFile(file.fileName, new Blob([file.content], { type: 'text/plain;charset=utf-8' }))
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo descargar el libro', getApiErrorMessage(e)),
+  })
+}
+
+export function useContabilidadSireGenerate() {
+  const pleRepository = useService(pleRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: {
+      periodId: string
+      book: ContabilidadSireBook
+      opportunity: ContabilidadSireOpportunity
+      correlative?: number
+    }) => pleRepository.downloadSire(v.periodId, v.book, { opportunity: v.opportunity, correlative: v.correlative }),
+    onSuccess: async (data) => {
+      downloadBlobFile(data.fileName, data.blob)
+      await invalidateModuleQueries(qc, 'contabilidad')
+      void markapAlert.toast.success('Archivo SIRE generado', data.fileName)
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo generar el archivo SIRE', getApiErrorMessage(e)),
+  })
+}
+
+export function useContabilidadSireCompare() {
+  const pleRepository = useService(pleRepositoryKey)
+  return useMutation({
+    mutationFn: (v: { periodId: string; book: ContabilidadSireBook; file: File }) =>
+      pleRepository.compareSire(v.periodId, v.book, v.file),
+    onError: (e) => void markapAlert.toast.error('No se pudo comparar la propuesta', getApiErrorMessage(e)),
   })
 }

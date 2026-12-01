@@ -6,7 +6,6 @@ import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { invalidateModuleQueries } from '@shared/utils/invalidateModuleQueries'
 import { activeLegalEntityIdRef } from '../../../../config/api-scope'
-import type { ContabilidadPeriodStatus } from '../../domain/period.types'
 export const contabilidadPeriodsKeys = {
   root: ['contabilidad-periods'] as const,
   list: (year: number, legalEntityId?: string) =>
@@ -29,16 +28,15 @@ export function useContabilidadPeriodsList(year: Ref<number>) {
   })
 }
 
-export function useContabilidadSetPeriodStatus() {
+export function useContabilidadCreateYearPeriods() {
   const periodsRepository = useService(periodsRepositoryKey)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (args: { id: string; status: ContabilidadPeriodStatus }) =>
-      periodsRepository.setStatus(args.id, args.status),
-    onSuccess: async (_data, vars) => {
+    mutationFn: (year: number) => periodsRepository.createYear(year),
+    onSuccess: async (_data, year) => {
       await invalidateContabilidadPeriodsCache(qc)
-      void markapAlert.toast.success(vars.status === 'OPEN' ? 'Periodo abierto' : 'Periodo cerrado')
+      void markapAlert.toast.success(`Periodos de ${year} creados`)
     },
-    onError: (e) => void markapAlert.toast.error('No se pudo actualizar', getApiErrorMessage(e)),
+    onError: (e) => void markapAlert.toast.error('No se pudieron crear los periodos', getApiErrorMessage(e)),
   })
 }

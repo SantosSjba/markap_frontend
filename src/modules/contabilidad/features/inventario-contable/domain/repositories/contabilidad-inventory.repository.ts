@@ -1,27 +1,36 @@
 import type {
   ContabilidadInventoryItemDTO,
-  ContabilidadInventoryKardexLineDTO,
+  ContabilidadInventoryItemsResponse,
+  ContabilidadInventoryKardexDTO,
   ContabilidadInventoryMovementDTO,
-  ContabilidadInventoryValuedLineDTO,
   CreateInventoryItemBody,
   CreateInventoryMovementBody,
+  InventoryCatalogDTO,
+  InventoryFormat131DTO,
+  InventoryKardexWindow,
+  InventoryValuedBalanceDTO,
+  InventoryValuedParams,
+  UpdateInventoryItemBody,
 } from '../inventory.types'
+
+export interface InventoryFileDownload {
+  data: Blob
+  headers: Record<string, unknown>
+}
+
 export interface ContabilidadInventoryRepository {
-  getCatalog(): Promise<{
-    movementTypeLabels: Record<string, string>
-    costMethodLabels: Record<string, string>
-    offsetTypeLabels: Record<string, string>
-  }>
-  listItems(
-    params: Record<string, string | undefined>,
-  ): Promise<{ items: ContabilidadInventoryItemDTO[] }>
+  getCatalog(): Promise<InventoryCatalogDTO>
+  listItems(params: Record<string, string | undefined>): Promise<ContabilidadInventoryItemsResponse>
   createItem(body: CreateInventoryItemBody): Promise<ContabilidadInventoryItemDTO>
+  updateItem(id: string, body: UpdateInventoryItemBody): Promise<ContabilidadInventoryItemDTO>
   listMovements(
     params: Record<string, string | undefined>,
   ): Promise<{ movements: ContabilidadInventoryMovementDTO[] }>
   createMovement(body: CreateInventoryMovementBody): Promise<ContabilidadInventoryMovementDTO>
-  getKardex(
-    itemId: string,
-  ): Promise<{ item: ContabilidadInventoryItemDTO; lines: ContabilidadInventoryKardexLineDTO[] }>
-  getValuedBalance(): Promise<{ lines: ContabilidadInventoryValuedLineDTO[]; totalValue: string }>
+  annulMovement(id: string, reason: string): Promise<ContabilidadInventoryMovementDTO>
+  getKardex(itemId: string, window: InventoryKardexWindow): Promise<ContabilidadInventoryKardexDTO>
+  getValuedBalance(params: InventoryValuedParams): Promise<InventoryValuedBalanceDTO>
+  exportValuedBalance(params: InventoryValuedParams): Promise<InventoryFileDownload>
+  getFormat131(periodId: string, itemId?: string): Promise<InventoryFormat131DTO>
+  exportFormat131(periodId: string, itemId?: string): Promise<InventoryFileDownload>
 }

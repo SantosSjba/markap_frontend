@@ -5,26 +5,21 @@ import { computed, type Ref } from 'vue'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { invalidateModuleQueries } from '@shared/utils/invalidateModuleQueries'
-import type {
-  CreateCustomerBody,
-  CreateSalesCollectionBody,
-  CreateSalesCreditNoteBody,
-  CreateSalesDebitNoteBody,
-  CreateSalesInvoiceBody,
-  ListSalesInvoicesParams,
-  UpdateCustomerBody,
-} from '../../domain/sales.types'
+import type { CreateCustomerBody, CreateSalesCollectionBody, CreateSalesNoteBody, CreateSalesInvoiceBody, ListSalesCollectionsParams, ListSalesInvoicesParams, ListSalesNotesParams, UpdateCustomerBody } from '../../domain/sales.types'
+import type { CancelDocumentBody } from '../../../../domain/document.types'
+
 export const contabilidadSalesKeys = {
   root: ['contabilidad-sales'] as const,
   customers: (params: Record<string, unknown>) =>
     [...contabilidadSalesKeys.root, 'customers', params] as const,
   invoices: (params: ListSalesInvoicesParams) =>
     [...contabilidadSalesKeys.root, 'invoices', params] as const,
-  creditNotes: (params: Record<string, string | undefined>) =>
+  invoice: (id: string) => [...contabilidadSalesKeys.root, 'invoice', id] as const,
+  creditNotes: (params: ListSalesNotesParams) =>
     [...contabilidadSalesKeys.root, 'credit-notes', params] as const,
-  debitNotes: (params: Record<string, string | undefined>) =>
+  debitNotes: (params: ListSalesNotesParams) =>
     [...contabilidadSalesKeys.root, 'debit-notes', params] as const,
-  collections: (params: Record<string, string | undefined>) =>
+  collections: (params: ListSalesCollectionsParams) =>
     [...contabilidadSalesKeys.root, 'collections', params] as const,
 }
 
@@ -32,139 +27,155 @@ export function invalidateContabilidadSalesCache(qc: QueryClient) {
   return invalidateModuleQueries(qc, 'contabilidad')
 }
 
+/** Mutación estándar: refresca el módulo y avisa (éxito / error del backend). */
+function useSalesMutation<TVars, TResult>(
+  fn: (vars: TVars) => Promise<TResult>,
+  success: string,
+  failure = 'No se pudo registrar',
+) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: async () => {
+      await invalidateContabilidadSalesCache(qc)
+      void markapAlert.toast.success(success)
+    },
+    onError: (e) => void markapAlert.toast.error(failure, getApiErrorMessage(e)),
+  })
+}
+
+// ── Clientes ────────────────────────────────────────────────────────────────
+
 export function useContabilidadCustomers(params: Ref<{ search?: string; activeOnly?: boolean }>) {
-  const salesRepository = useService(salesRepositoryKey)
+  const repo = useService(salesRepositoryKey)
   return useQuery({
     queryKey: computed(() => contabilidadSalesKeys.customers(params.value)),
-    queryFn: () => salesRepository.listCustomers(params.value),
+    queryFn: () => repo.listCustomers(params.value),
     staleTime: 10_000,
   })
 }
 
 export function useContabilidadCreateCustomer() {
-  const salesRepository = useService(salesRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: CreateCustomerBody) => salesRepository.createCustomer(body),
-    onSuccess: async () => {
-      await invalidateContabilidadSalesCache(qc)
-      void markapAlert.toast.success('Cliente registrado')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo registrar', getApiErrorMessage(e)),
-  })
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation((body: CreateCustomerBody) => repo.createCustomer(body), 'Cliente registrado')
 }
 
 export function useContabilidadUpdateCustomer() {
-  const salesRepository = useService(salesRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: UpdateCustomerBody }) =>
-      salesRepository.updateCustomer(id, body),
-    onSuccess: async () => {
-      await invalidateContabilidadSalesCache(qc)
-      void markapAlert.toast.success('Cliente actualizado')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo actualizar', getApiErrorMessage(e)),
-  })
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation(
+    ({ id, body }: { id: string; body: UpdateCustomerBody }) => repo.updateCustomer(id, body),
+    'Cliente actualizado',
+    'No se pudo actualizar',
+  )
 }
 
+// ── Comprobantes ────────────────────────────────────────────────────────────
+
 export function useContabilidadSalesInvoices(params: Ref<ListSalesInvoicesParams>) {
-  const salesRepository = useService(salesRepositoryKey)
+  const repo = useService(salesRepositoryKey)
   return useQuery({
     queryKey: computed(() => contabilidadSalesKeys.invoices(params.value)),
-    queryFn: () => salesRepository.listInvoices(params.value),
+    queryFn: () => repo.listInvoices(params.value),
     staleTime: 10_000,
   })
 }
 
-export function useContabilidadCreateSalesInvoice() {
-  const salesRepository = useService(salesRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: CreateSalesInvoiceBody) => salesRepository.createInvoice(body),
-    onSuccess: async () => {
-      await invalidateContabilidadSalesCache(qc)
-      void markapAlert.toast.success('Venta registrada con asiento automático')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo registrar', getApiErrorMessage(e)),
+export function useContabilidadSalesInvoice(id: Ref<string>) {
+  const repo = useService(salesRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => contabilidadSalesKeys.invoice(id.value)),
+    queryFn: () => repo.getInvoice(id.value),
+    enabled: computed(() => !!id.value),
+    staleTime: 5_000,
   })
+}
+
+export function useContabilidadCreateSalesInvoice() {
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation(
+    (body: CreateSalesInvoiceBody) => repo.createInvoice(body),
+    'Comprobante registrado con su asiento',
+  )
 }
 
 export function useContabilidadCancelSalesInvoice() {
-  const salesRepository = useService(salesRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => salesRepository.cancelInvoice(id),
-    onSuccess: async () => {
-      await invalidateContabilidadSalesCache(qc)
-      void markapAlert.toast.success('Comprobante anulado')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo anular', getApiErrorMessage(e)),
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation(
+    ({ id, body }: { id: string; body: CancelDocumentBody }) => repo.cancelInvoice(id, body),
+    'Comprobante anulado',
+    'No se pudo anular',
+  )
+}
+
+// ── Notas de crédito / débito ───────────────────────────────────────────────
+
+export function useContabilidadSalesCreditNotes(params: Ref<ListSalesNotesParams>) {
+  const repo = useService(salesRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => contabilidadSalesKeys.creditNotes(params.value)),
+    queryFn: () => repo.listCreditNotes(params.value),
+    staleTime: 10_000,
   })
 }
 
-export function useContabilidadSalesCreditNotes(params: Ref<Record<string, string | undefined>>) {
-  const salesRepository = useService(salesRepositoryKey)
+export function useContabilidadSalesDebitNotes(params: Ref<ListSalesNotesParams>) {
+  const repo = useService(salesRepositoryKey)
   return useQuery({
-    queryKey: computed(() => contabilidadSalesKeys.creditNotes(params.value)),
-    queryFn: () => salesRepository.listCreditNotes(params.value),
+    queryKey: computed(() => contabilidadSalesKeys.debitNotes(params.value)),
+    queryFn: () => repo.listDebitNotes(params.value),
     staleTime: 10_000,
   })
 }
 
 export function useContabilidadCreateSalesCreditNote() {
-  const salesRepository = useService(salesRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: CreateSalesCreditNoteBody) => salesRepository.createCreditNote(body),
-    onSuccess: async () => {
-      await invalidateContabilidadSalesCache(qc)
-      void markapAlert.toast.success('Nota de crédito registrada')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo registrar', getApiErrorMessage(e)),
-  })
-}
-
-export function useContabilidadSalesDebitNotes(params: Ref<Record<string, string | undefined>>) {
-  const salesRepository = useService(salesRepositoryKey)
-  return useQuery({
-    queryKey: computed(() => contabilidadSalesKeys.debitNotes(params.value)),
-    queryFn: () => salesRepository.listDebitNotes(params.value),
-    staleTime: 10_000,
-  })
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation((body: CreateSalesNoteBody) => repo.createCreditNote(body), 'Nota de crédito registrada')
 }
 
 export function useContabilidadCreateSalesDebitNote() {
-  const salesRepository = useService(salesRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: CreateSalesDebitNoteBody) => salesRepository.createDebitNote(body),
-    onSuccess: async () => {
-      await invalidateContabilidadSalesCache(qc)
-      void markapAlert.toast.success('Nota de débito registrada')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo registrar', getApiErrorMessage(e)),
-  })
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation((body: CreateSalesNoteBody) => repo.createDebitNote(body), 'Nota de débito registrada')
 }
 
-export function useContabilidadSalesCollections(params: Ref<Record<string, string | undefined>>) {
-  const salesRepository = useService(salesRepositoryKey)
+export function useContabilidadCancelSalesCreditNote() {
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation(
+    ({ id, body }: { id: string; body: CancelDocumentBody }) => repo.cancelCreditNote(id, body),
+    'Nota de crédito anulada',
+    'No se pudo anular',
+  )
+}
+
+export function useContabilidadCancelSalesDebitNote() {
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation(
+    ({ id, body }: { id: string; body: CancelDocumentBody }) => repo.cancelDebitNote(id, body),
+    'Nota de débito anulada',
+    'No se pudo anular',
+  )
+}
+
+// ── Cobros ──────────────────────────────────────────────────────────────────
+
+export function useContabilidadSalesCollections(params: Ref<ListSalesCollectionsParams>) {
+  const repo = useService(salesRepositoryKey)
   return useQuery({
     queryKey: computed(() => contabilidadSalesKeys.collections(params.value)),
-    queryFn: () => salesRepository.listCollections(params.value),
+    queryFn: () => repo.listCollections(params.value),
     staleTime: 10_000,
   })
 }
 
 export function useContabilidadCreateSalesCollection() {
-  const salesRepository = useService(salesRepositoryKey)
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: CreateSalesCollectionBody) => salesRepository.createCollection(body),
-    onSuccess: async () => {
-      await invalidateContabilidadSalesCache(qc)
-      void markapAlert.toast.success('Cobro registrado')
-    },
-    onError: (e) => void markapAlert.toast.error('No se pudo registrar', getApiErrorMessage(e)),
-  })
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation((body: CreateSalesCollectionBody) => repo.createCollection(body), 'Cobro registrado')
+}
+
+export function useContabilidadCancelSalesCollection() {
+  const repo = useService(salesRepositoryKey)
+  return useSalesMutation(
+    ({ id, body }: { id: string; body: CancelDocumentBody }) => repo.cancelCollection(id, body),
+    'Cobro anulado',
+    'No se pudo anular',
+  )
 }

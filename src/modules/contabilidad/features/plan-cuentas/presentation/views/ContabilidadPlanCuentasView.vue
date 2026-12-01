@@ -1,435 +1,374 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
-const { canWrite } = useApplicationAccess('contabilidad')
-
 import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
-import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@shared/presentation/ui/table'
-import IconButton from '@shared/presentation/components/ui/IconButton.vue'
-import { ref, computed, watch } from 'vue'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
+import DataTable, { type DataTableColumn } from '@shared/presentation/components/ui/DataTable.vue'
+import ActionsDropdown, { type ActionItem } from '@shared/presentation/components/ui/ActionsDropdown.vue'
+import BasePagination from '@shared/presentation/components/ui/BasePagination.vue'
+import BaseTabs from '@shared/presentation/components/ui/BaseTabs.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
+import IconButton from '@shared/presentation/components/ui/IconButton.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
-import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
 import Badge from '@shared/presentation/components/ui/Badge.vue'
-import FormInput from '@shared/presentation/components/forms/FormInput.vue'
-import FormCheckbox from '@shared/presentation/components/forms/FormCheckbox.vue'
+import ExcelIcon from '@shared/presentation/components/ui/ExcelIcon.vue'
 import FormSelect from '@shared/presentation/components/forms/FormSelect.vue'
+import FormCheckbox from '@shared/presentation/components/forms/FormCheckbox.vue'
 import SearchInput from '@shared/presentation/components/forms/SearchInput.vue'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { useExcelExport } from '@shared/presentation/composables/useExcelExport'
-import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { useDebouncedRef } from '@shared/presentation/composables/useDebouncedRef'
+import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
+import { toCalendarDateString } from '@shared/utils/formatters'
 import {
   useContabilidadAccountsTree,
-  useContabilidadCreateAccount,
-  useContabilidadUpdateAccount,
   useContabilidadDeactivateAccount,
-  useContabilidadPcgeClasses,
-  useContabilidadImportPcge,
+  useContabilidadUpdateAccount,
 } from '../composables/useContabilidadAccounts'
 import {
+  CONTABILIDAD_ACCOUNT_TYPE_LABELS,
   CONTABILIDAD_ACCOUNT_TYPE_OPTIONS,
+  CONTABILIDAD_ACCOUNT_LEVEL_LABELS,
+  accountLevelLabel,
+  accountNatureLabel,
+  chartVersionLabel,
   type ContabilidadAccountDTO,
 } from '../../domain/account.types'
 import {
   buildVisibleAccountRows,
   collectExpandableIds,
-  flattenAccountTree,
+  filterAccounts,
+  hasListFilters,
+  pruneInactive,
+  type VisibleAccountRow,
 } from '../../domain/account-tree.utils'
+import { PLAN_CUENTAS_COLUMN_HELP, PLAN_CUENTAS_HELP, PLAN_CUENTAS_KPI_HELP } from '../labels'
+import ContabilidadCuentaFormModal from '../components/ContabilidadCuentaFormModal.vue'
+import ContabilidadImportPcgeModal from '../components/ContabilidadImportPcgeModal.vue'
+
+const { canWrite, filterActions } = useApplicationAccess('contabilidad')
+
+const allSearch = ref('')
+const { data, isLoading, isError, error, refetch } = useContabilidadAccountsTree(allSearch)
+
+const flat = computed<ContabilidadAccountDTO[]>(() => data.value?.flat ?? [])
+const typeLabels = computed(() => ({ ...CONTABILIDAD_ACCOUNT_TYPE_LABELS, ...(data.value?.accountTypeLabels ?? {}) }))
+const typeLabel = (t: string) => typeLabels.value[t] ?? 'Sin tipo'
+const chartLabel = computed(() => chartVersionLabel(data.value?.chartVersion))
+
+// ── Filtros ──
 const searchInput = ref('')
-const debouncedSearch = useDebouncedRef(searchInput, 300)
+const search = useDebouncedRef(searchInput, 250)
+const filterType = ref('')
+const filterLevel = ref('')
+const filterKind = ref('')
+const showInactive = ref(false)
+const filters = computed(() => ({
+  search: search.value,
+  accountType: filterType.value,
+  level: filterLevel.value,
+  kind: filterKind.value,
+  showInactive: showInactive.value,
+}))
 
-const { data, isLoading, isError, error, refetch } = useContabilidadAccountsTree(debouncedSearch)
-const loadError = computed(() => (isError.value ? getApiErrorMessage(error.value) : ''))
+const viewModes = [
+  { id: 'tree', label: 'Árbol', icon: 'lucide:list-tree' },
+  { id: 'list', label: 'Lista', icon: 'lucide:list' },
+] as const
+type ViewMode = (typeof viewModes)[number]['id']
+const viewMode = ref<ViewMode>('tree')
+const treeMode = computed(() => viewMode.value === 'tree' && !hasListFilters(filters.value))
 
+const typeOptions = [{ value: '', label: 'Todos los tipos' }, ...CONTABILIDAD_ACCOUNT_TYPE_OPTIONS]
+const levelOptions = [
+  { value: '', label: 'Todos los niveles' },
+  ...Object.entries(CONTABILIDAD_ACCOUNT_LEVEL_LABELS).map(([value, label]) => ({ value, label })),
+]
+const kindOptions = [
+  { value: '', label: 'Títulos y movimiento' },
+  { value: 'MOVEMENT', label: 'Solo de movimiento' },
+  { value: 'TITLE', label: 'Solo títulos' },
+]
+
+// ── Árbol ──
 const expandedIds = ref<Set<string>>(new Set())
-const searchActive = computed(() => Boolean(debouncedSearch.value.trim()))
-
 watch(
   () => data.value?.tree,
   (tree) => {
     if (!tree?.length || expandedIds.value.size > 0) return
-    const ids = collectExpandableIds(tree).slice(0, 3)
-    expandedIds.value = new Set(ids)
+    expandedIds.value = new Set(collectExpandableIds(tree).slice(0, 3))
   },
   { immediate: true },
 )
-
-const visibleRows = computed(() => {
-  const tree = data.value?.tree ?? []
-  return buildVisibleAccountRows(tree, expandedIds.value, searchActive.value)
-})
-
-const typeLabels = computed(() => data.value?.accountTypeLabels ?? {})
-
-const accountStats = computed(() => {
-  const flat = data.value?.flat ?? []
-  const system = flat.filter((a) => a.isSystem).length
-  return { total: flat.length, system, custom: flat.length - system }
-})
-
-const importModalOpen = ref(false)
-const selectedClasses = ref<number[]>([1, 2, 3, 4, 5, 6, 7])
-const { data: pcgeClassesData } = useContabilidadPcgeClasses()
-const pcgeClassOptions = computed(() => pcgeClassesData.value?.classes ?? [])
-const { mutate: importPcge, isPending: importing } = useContabilidadImportPcge()
-
-function toggleClass(cls: number) {
-  const set = new Set(selectedClasses.value)
-  if (set.has(cls)) set.delete(cls)
-  else set.add(cls)
-  selectedClasses.value = [...set].sort((a, b) => a - b)
-}
-
-function submitImportPcge() {
-  if (!selectedClasses.value.length) {
-    void markapAlert.toast.warning('Seleccione al menos una clase')
-    return
-  }
-  importPcge(selectedClasses.value.join(','), {
-    onSuccess: () => {
-      importModalOpen.value = false
-      void refetch()
-    },
-  })
-}
-
 function toggleExpand(id: string) {
   const next = new Set(expandedIds.value)
   if (next.has(id)) next.delete(id)
   else next.add(id)
   expandedIds.value = next
 }
+const expandAll = () => (expandedIds.value = new Set(collectExpandableIds(data.value?.tree ?? [])))
+const collapseAll = () => (expandedIds.value = new Set())
 
-function expandAll() {
-  const tree = data.value?.tree ?? []
-  expandedIds.value = new Set(collectExpandableIds(tree))
-}
-
-function collapseAll() {
-  expandedIds.value = new Set()
-}
-
-function typeLabel(type: string) {
-  return typeLabels.value[type] ?? type
-}
-
-// Modal create / edit
-const modalOpen = ref(false)
-const modalMode = ref<'create' | 'edit'>('create')
-const editingAccount = ref<ContabilidadAccountDTO | null>(null)
-const parentAccount = ref<ContabilidadAccountDTO | null>(null)
-
-const form = ref({
-  code: '',
-  name: '',
-  accountType: 'ASSET',
-  isMovement: false,
-  sortOrder: 0,
+const rows = computed<VisibleAccountRow[]>(() => {
+  if (treeMode.value) {
+    const tree = showInactive.value ? (data.value?.tree ?? []) : pruneInactive(data.value?.tree ?? [])
+    return buildVisibleAccountRows(tree, expandedIds.value, false)
+  }
+  return filterAccounts(flat.value, filters.value).map((a) => ({ ...a, depth: 0, hasChildren: false }))
 })
 
-const { mutate: createAccount, isPending: creating } = useContabilidadCreateAccount()
-const { mutate: updateAccount, isPending: updating } = useContabilidadUpdateAccount()
-const { mutate: deactivateAccount, isPending: deactivating } = useContabilidadDeactivateAccount()
+// ── Paginación (cliente) ──
+const page = ref(1)
+const pageSize = ref(50)
+watch([filters, viewMode], () => (page.value = 1), { deep: true })
+const totalPages = computed(() => Math.max(1, Math.ceil(rows.value.length / pageSize.value)))
+const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
+
+// ── KPIs ──
+const stats = computed(() => {
+  const active = flat.value.filter((a) => a.isActive)
+  return {
+    total: active.length,
+    movement: active.filter((a) => a.isMovement).length,
+    withMovements: flat.value.filter((a) => a.hasMovements).length,
+    inactive: flat.value.length - active.length,
+  }
+})
+
+const columns = computed<DataTableColumn[]>(() => [
+  { key: 'account', label: 'Cuenta', help: PLAN_CUENTAS_COLUMN_HELP.account, card: 'title' },
+  { key: 'type', label: 'Tipo', help: PLAN_CUENTAS_COLUMN_HELP.type },
+  { key: 'nature', label: 'Naturaleza', help: PLAN_CUENTAS_COLUMN_HELP.nature },
+  { key: 'kind', label: 'Clase', help: PLAN_CUENTAS_COLUMN_HELP.kind },
+  { key: 'origin', label: 'Origen', help: PLAN_CUENTAS_COLUMN_HELP.origin },
+  { key: 'status', label: 'Estado', help: PLAN_CUENTAS_COLUMN_HELP.status },
+  { key: 'actions', label: '', align: 'right', card: 'actions' },
+])
+
+// ── Formularios ──
+const formOpen = ref(false)
+const formMode = ref<'create' | 'edit'>('create')
+const formAccount = ref<ContabilidadAccountDTO | null>(null)
+const formParent = ref<ContabilidadAccountDTO | null>(null)
+const importOpen = ref(false)
+
+const destinationOptions = computed(() =>
+  flat.value
+    .filter((a) => a.isActive && a.isMovement && a.code.startsWith('9'))
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` })),
+)
 
 function openCreate(parent: ContabilidadAccountDTO) {
-  if (parent.isMovement) {
-    void markapAlert.toast.warning('Solo puede agregar subcuentas bajo cuentas título')
-    return
-  }
-  modalMode.value = 'create'
-  editingAccount.value = null
-  parentAccount.value = parent
-  form.value = {
-    code: parent.code,
-    name: '',
-    accountType: parent.accountType,
-    isMovement: false,
-    sortOrder: 0,
-  }
-  modalOpen.value = true
+  formMode.value = 'create'
+  formAccount.value = null
+  formParent.value = parent
+  formOpen.value = true
 }
-
 function openEdit(account: ContabilidadAccountDTO) {
-  modalMode.value = 'edit'
-  editingAccount.value = account
-  parentAccount.value = null
-  form.value = {
-    code: account.code,
-    name: account.name,
-    accountType: account.accountType,
-    isMovement: account.isMovement,
-    sortOrder: account.sortOrder,
-  }
-  modalOpen.value = true
+  formMode.value = 'edit'
+  formAccount.value = account
+  formParent.value = null
+  formOpen.value = true
+}
+function onSaved() {
+  if (formParent.value) expandedIds.value = new Set([...expandedIds.value, formParent.value.id])
 }
 
-function submitForm() {
-  if (!form.value.code.trim() || !form.value.name.trim()) {
-    void markapAlert.toast.warning('Código y nombre son obligatorios')
-    return
-  }
-
-  if (modalMode.value === 'create' && parentAccount.value) {
-    createAccount(
-      {
-        parentId: parentAccount.value.id,
-        code: form.value.code.trim(),
-        name: form.value.name.trim(),
-        accountType: form.value.accountType,
-        isMovement: form.value.isMovement,
-        sortOrder: form.value.sortOrder,
-      },
-      {
-        onSuccess: () => {
-          modalOpen.value = false
-          expandedIds.value = new Set([...expandedIds.value, parentAccount.value!.id])
-          void refetch()
-        },
-      },
-    )
-    return
-  }
-
-  if (modalMode.value === 'edit' && editingAccount.value) {
-    const body: Record<string, unknown> = {
-      name: form.value.name.trim(),
-      accountType: form.value.accountType,
-      isMovement: form.value.isMovement,
-      sortOrder: form.value.sortOrder,
-    }
-    if (
-      !editingAccount.value.hasMovements &&
-      form.value.code.trim() !== editingAccount.value.code
-    ) {
-      body.code = form.value.code.trim()
-    }
-    updateAccount(
-      { id: editingAccount.value.id, body },
-      {
-        onSuccess: () => {
-          modalOpen.value = false
-          void refetch()
-        },
-      },
-    )
-  }
-}
+const { mutate: deactivateAccount } = useContabilidadDeactivateAccount()
+const { mutate: updateAccount } = useContabilidadUpdateAccount()
 
 async function confirmDeactivate(account: ContabilidadAccountDTO) {
   const ok = await markapAlert.confirmDanger({
     title: 'Desactivar cuenta',
-    text: `¿Desactivar la cuenta ${account.code} — ${account.name}?`,
+    text: `La cuenta ${account.code} — ${account.name} dejará de aparecer al registrar asientos. Su historial se conserva.`,
     confirmText: 'Desactivar',
   })
-  if (!ok) return
-  deactivateAccount(account.id, { onSuccess: () => void refetch() })
+  if (ok) deactivateAccount(account.id)
 }
 
-const { exportToExcel, isExporting } = useExcelExport()
+function rowActions(row: ContabilidadAccountDTO): ActionItem[] {
+  const items: ActionItem[] = []
+  if (!row.isMovement && row.isActive) {
+    items.push({ label: 'Agregar subcuenta', icon: 'lucide:plus', onClick: () => openCreate(row) })
+  }
+  items.push({ label: 'Editar', icon: 'lucide:pencil', onClick: () => openEdit(row) })
+  if (row.isActive && !row.isSystem) {
+    items.push({ label: 'Desactivar', icon: 'lucide:ban', separator: true, onClick: () => void confirmDeactivate(row) })
+  }
+  if (!row.isActive) {
+    items.push({
+      label: 'Reactivar',
+      icon: 'lucide:rotate-ccw',
+      onClick: () => updateAccount({ id: row.id, body: { isActive: true } }),
+    })
+  }
+  return filterActions(items)
+}
 
+// ── Exportar ──
+const { exportToExcel, isExporting } = useExcelExport()
 function exportPlan() {
-  const tree = data.value?.tree ?? []
-  const flat = flattenAccountTree(tree)
-  exportToExcel({
-    fileName: 'plan_cuentas_pcge.xlsx',
+  const list = filterAccounts(flat.value, filters.value)
+  void exportToExcel({
+    fileName: `plan_cuentas_${toCalendarDateString()}`,
     sheetName: 'Plan de cuentas',
     columns: [
-      { header: 'Código', key: 'code', width: 14 },
-      { header: 'Nombre', key: 'name', width: 48 },
-      { header: 'Nivel', key: 'level', width: 8 },
-      { header: 'Tipo', key: 'accountType', width: 14 },
-      { header: 'Movimiento', key: 'isMovement', width: 12 },
-      { header: 'Activa', key: 'isActive', width: 10 },
-      { header: 'Sistema', key: 'isSystem', width: 10 },
+      { header: 'Código', key: 'code', width: 12 },
+      { header: 'Nombre', key: 'name', width: 50 },
+      { header: 'Nivel', key: 'level', width: 16 },
+      { header: 'Tipo', key: 'type', width: 26 },
+      { header: 'Naturaleza', key: 'nature', width: 16 },
+      { header: 'Clase', key: 'kind', width: 12 },
+      { header: 'Destino analítico', key: 'destination', width: 16 },
+      { header: 'Con movimientos', key: 'hasMovements', width: 16 },
+      { header: 'Origen', key: 'origin', width: 12 },
+      { header: 'Estado', key: 'status', width: 10 },
+      { header: 'Versión', key: 'version', width: 12 },
     ],
-    rows: flat.map((row) => ({
-      code: row.code,
-      name: `${'  '.repeat(Math.max(0, row.level - 1))}${row.name}`,
-      level: row.level,
-      accountType: typeLabel(row.accountType),
-      isMovement: row.isMovement ? 'Sí' : 'No',
-      isActive: row.isActive ? 'Sí' : 'No',
-      isSystem: row.isSystem ? 'Sí' : 'No',
+    rows: list.map((a) => ({
+      code: a.code,
+      name: a.name,
+      level: accountLevelLabel(a.level),
+      type: typeLabel(a.accountType),
+      nature: accountNatureLabel(a.accountType),
+      kind: a.isMovement ? 'Movimiento' : 'Título',
+      destination: a.analyticalDestinationCode ?? '',
+      hasMovements: a.hasMovements ? 'Sí' : 'No',
+      origin: a.isSystem ? 'Sistema' : 'Propia',
+      status: a.isActive ? 'Activa' : 'Inactiva',
+      version: chartVersionLabel(a.chartVersion),
     })),
   })
 }
 
-const accountTypeOptions = CONTABILIDAD_ACCOUNT_TYPE_OPTIONS.map((o) => ({
-  value: o.value,
-  label: o.label,
-}))
-
-const codeReadonly = computed(
-  () => modalMode.value === 'edit' && Boolean(editingAccount.value?.hasMovements),
-)
+const asRow = (r: unknown) => r as VisibleAccountRow
 </script>
 
 <template>
-  <div class="w-full space-y-6">
-    <PageHeader
-      title="Plan de cuentas (PCGE)"
-      subtitle="Estructura contable según PCGE (Res. 194-2013-EF). Cuentas título y de movimiento."
-    >
+  <div class="space-y-6">
+    <PageHeader title="Plan de cuentas" :help-items="PLAN_CUENTAS_HELP.page">
+      <template #badges>
+        <Badge variant="info">{{ chartLabel }}</Badge>
+      </template>
       <template #actions>
-        <div class="flex flex-wrap gap-2">
-        <BaseButton variant="secondary" size="sm" @click="importModalOpen = true">Importar PCGE</BaseButton>
-        <BaseButton variant="secondary" size="sm" @click="expandAll">Expandir todo</BaseButton>
-        <BaseButton variant="secondary" size="sm" @click="collapseAll">Colapsar</BaseButton>
-        <BaseButton variant="secondary" size="sm" :loading="isExporting" @click="exportPlan">
-          Exportar Excel
-        </BaseButton>
-      </div>
+        <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <BaseButton variant="outline" :loading="isExporting" @click="exportPlan">
+            <ExcelIcon class="h-5 w-5" />
+            Exportar
+          </BaseButton>
+          <BaseButton v-if="canWrite" variant="primary" icon="lucide:download" @click="importOpen = true">
+            Importar PCGE
+          </BaseButton>
+        </div>
       </template>
     </PageHeader>
 
-    <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
-      <SearchInput v-model="searchInput" placeholder="Buscar por código o nombre…" class="flex-1 max-w-md" />
-      <p class="text-xs text-gray-400 dark:text-gray-500">
-        {{ visibleRows.length }} visible(s) · {{ accountStats.system }} sistema · {{ accountStats.custom }} personalizadas
-      </p>
+    <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <StatsCard compact title="Cuentas activas" :value="stats.total.toLocaleString('es-PE')" :help="PLAN_CUENTAS_KPI_HELP.total" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:list-tree" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="De movimiento" :value="stats.movement.toLocaleString('es-PE')" :help="PLAN_CUENTAS_KPI_HELP.movement" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:arrow-left-right" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Con asientos" :value="stats.withMovements.toLocaleString('es-PE')" :help="PLAN_CUENTAS_KPI_HELP.withMovements" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:lock" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Inactivas" :value="stats.inactive.toLocaleString('es-PE')" :help="PLAN_CUENTAS_KPI_HELP.inactive" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:archive" :size="20" /></template>
+      </StatsCard>
     </div>
 
-    <LoadingState v-if="isLoading" />
-
-    <BaseCard v-else-if="isError" padding="lg" class="block text-center space-y-3">
-      <p class="text-sm font-medium text-gray-800 dark:text-white/90">No se pudo cargar el plan</p>
-      <p class="text-xs text-gray-500 dark:text-gray-400">{{ loadError }}</p>
-      <BaseButton variant="secondary" @click="refetch()">Reintentar</BaseButton>
+    <BaseCard v-if="isError" padding="lg" class="block space-y-3 text-center">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">No se pudo cargar el plan de cuentas</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400">{{ getApiErrorMessage(error) }}</p>
+      <BaseButton variant="outline" size="sm" @click="() => refetch()">Reintentar</BaseButton>
     </BaseCard>
 
     <BaseCard v-else padding="none" class="block overflow-hidden">
-      <Table class="w-full text-sm">
-        <TableHeader>
-          <TableRow class="border-b border-gray-200 dark:border-gray-800">
-            <TableCell is-header class="text-left py-3 px-4 font-medium w-[38%] text-gray-500 dark:text-gray-400">
-              Cuenta
-            </TableCell>
-            <TableCell is-header class="text-left py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Tipo</TableCell>
-            <TableCell is-header class="text-left py-3 px-4 font-medium text-gray-500 dark:text-gray-400">
-              Naturaleza
-            </TableCell>
-            <TableCell is-header class="text-left py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Origen</TableCell>
-            <TableCell is-header class="text-left py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Estado</TableCell>
-            <TableCell is-header class="py-3 px-4" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow
-            v-for="row in visibleRows"
-            :key="row.id"
-            class="border-b last:border-b-0 hover:opacity-90 border-gray-200 dark:border-gray-800" :style="{ opacity: row.isActive ? 1 : 0.55 }"
-          >
-            <TableCell class="py-2.5 px-4">
-              <div class="flex items-center gap-1" :style="{ paddingLeft: `${row.depth * 1.25}rem` }">
-                <IconButton v-if="row.hasChildren && !searchActive" @click="toggleExpand(row.id)" :icon="expandedIds.has(row.id) ? 'lucide:chevron-down' : 'lucide:chevron-right'" label="Expandir" />
-                <span v-else class="w-5" />
-                <span class="font-mono text-xs mr-2 text-brand-500 dark:text-brand-400">{{ row.code }}</span>
-                <span class="text-gray-800 dark:text-white/90">{{ row.name }}</span>
+      <DataTable :columns="columns" :data="pagedRows" :loading="isLoading" row-key="id" empty-text="No hay cuentas con estos filtros.">
+        <template #toolbar>
+          <div class="flex w-full flex-col gap-3">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div class="min-w-0 flex-1">
+                <SearchInput v-model="searchInput" placeholder="Buscar por código o nombre…" />
               </div>
-            </TableCell>
-            <TableCell class="py-2.5 px-4 text-gray-500 dark:text-gray-400">
-              {{ typeLabel(row.accountType) }}
-            </TableCell>
-            <TableCell class="py-2.5 px-4">
-              <Badge :variant="row.isMovement ? 'primary' : 'neutral'">{{ row.isMovement ? 'Movimiento' : 'Título' }}</Badge>
-            </TableCell>
-            <TableCell class="py-2.5 px-4">
-              <Badge :variant="row.isSystem ? 'neutral' : 'info'">
-                {{ row.isSystem ? 'Sistema' : 'Personalizada' }}
-              </Badge>
-            </TableCell>
-            <TableCell class="py-2.5 px-4">
-              <span :class="(row.isActive) ? 'text-success-600 dark:text-success-500' : 'text-gray-400 dark:text-gray-500'"
-                class="text-xs"
-              >
-                {{ row.isActive ? 'Activa' : 'Inactiva' }}
-              </span>
-            </TableCell>
-            <TableCell class="py-2.5 px-4 text-right">
-              <div class="flex justify-end gap-1">
-                <BaseButton
-                  v-if="(!row.isMovement && row.isActive) && canWrite"
-                  variant="ghost"
-                  size="sm"
-                  title="Agregar subcuenta"
-                  @click="openCreate(row)"
-                >
-                  <AppIcon icon="lucide:plus" :size="16" />
-                </BaseButton>
-                <BaseButton v-if="canWrite" variant="ghost" size="sm" title="Editar" @click="openEdit(row)">
-                  <AppIcon icon="lucide:pencil" :size="16" />
-                </BaseButton>
-                <BaseButton
-                  v-if="row.isActive && !row.isSystem"
-                  variant="ghost"
-                  size="sm"
-                  title="Desactivar"
-                  :loading="deactivating"
-                  @click="confirmDeactivate(row)"
-                >
-                  <AppIcon icon="lucide:ban" :size="16" />
-                </BaseButton>
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:flex lg:shrink-0">
+                <FormSelect v-model="filterType" class="lg:w-[200px]" :options="typeOptions" placeholder="Todos los tipos" />
+                <FormSelect v-model="filterLevel" class="lg:w-[170px]" :options="levelOptions" placeholder="Todos los niveles" />
+                <FormSelect v-model="filterKind" class="lg:w-[190px]" :options="kindOptions" placeholder="Títulos y movimiento" />
               </div>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </BaseCard>
-
-    <BaseModal
-      v-model="modalOpen"
-      :title="modalMode === 'create' ? 'Nueva subcuenta' : 'Editar cuenta'"
-      size="md"
-    >
-      <form class="space-y-4" @submit.prevent="submitForm">
-        <p v-if="parentAccount" class="text-xs text-gray-500 dark:text-gray-400">
-          Cuenta padre: <strong>{{ parentAccount.code }}</strong> — {{ parentAccount.name }}
-        </p>
-        <FormInput
-          v-model="form.code"
-          label="Código PCGE"
-          :disabled="codeReadonly"
-          :hint="codeReadonly ? 'No editable: la cuenta tiene movimientos' : 'Debe iniciar con el código del padre'"
-        />
-        <FormInput v-model="form.name" label="Nombre de la cuenta" required />
-        <FormSelect
-          v-model="form.accountType"
-          label="Tipo de cuenta"
-          :options="accountTypeOptions"
-        />
-        <FormCheckbox v-model="form.isMovement" label="Cuenta de movimiento (admite asientos)" />
-        <FormInput v-model.number="form.sortOrder" type="number" label="Orden" />
-        <div class="flex justify-end gap-2 pt-2">
-          <BaseButton type="button" variant="secondary" @click="modalOpen = false">Cancelar</BaseButton>
-          <BaseButton v-if="canWrite" type="submit" variant="primary" :loading="creating || updating">
-            {{ modalMode === 'create' ? 'Crear cuenta' : 'Guardar cambios' }}
-          </BaseButton>
-        </div>
-      </form>
-    </BaseModal>
-
-    <BaseModal v-model="importModalOpen" title="Importar catálogo PCGE" size="md">
-      <p class="text-sm mb-4 text-gray-500 dark:text-gray-400">
-        Agrega cuentas oficiales por clase sin duplicar códigos existentes. Las cuentas importadas se marcan como
-        <strong>sistema</strong>.
-      </p>
-      <div class="space-y-2 max-h-72 overflow-y-auto">
-        <FormCheckbox
-          v-for="opt in pcgeClassOptions"
-          :key="opt.class"
-          class="rounded-lg p-2 hover:bg-gray-50 dark:hover:bg-white/3"
-          :model-value="selectedClasses.includes(opt.class)"
-          :label="`Clase ${opt.class}`"
-          :description="`${opt.label} · ${opt.accountCount} cuentas en catálogo`"
-          @update:model-value="toggleClass(opt.class)"
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <BaseTabs v-model="viewMode" :tabs="viewModes" variant="segmented" />
+                <div v-if="treeMode" class="flex items-center gap-1">
+                  <BaseButton variant="ghost" size="sm" icon="lucide:chevrons-down-up" @click="collapseAll">Colapsar</BaseButton>
+                  <BaseButton variant="ghost" size="sm" icon="lucide:chevrons-up-down" @click="expandAll">Expandir</BaseButton>
+                </div>
+                <span v-else-if="viewMode === 'tree'" class="text-theme-xs text-gray-400">Con filtros se muestra la lista</span>
+              </div>
+              <FormCheckbox v-model="showInactive" label="Mostrar inactivas" />
+            </div>
+          </div>
+        </template>
+        <template #row="{ row }">
+          <td class="min-w-64 px-4 py-2.5" :class="!asRow(row).isActive && 'opacity-60'">
+            <!-- El código no se parte ni se recorta; el nombre baja de línea si no cabe -->
+            <div class="flex items-start gap-1" :style="{ paddingLeft: treeMode ? `${asRow(row).depth * 1.25}rem` : undefined }">
+              <IconButton
+                v-if="treeMode && asRow(row).hasChildren"
+                :icon="expandedIds.has(asRow(row).id) ? 'lucide:chevron-down' : 'lucide:chevron-right'"
+                :label="expandedIds.has(asRow(row).id) ? 'Contraer' : 'Expandir'"
+                @click="toggleExpand(asRow(row).id)"
+              />
+              <span v-else-if="treeMode" class="w-5 shrink-0" />
+              <span class="mr-2 shrink-0 pt-0.5 font-mono text-xs whitespace-nowrap text-brand-500 dark:text-brand-400">{{ asRow(row).code }}</span>
+              <span class="min-w-0 text-sm break-words text-gray-800 dark:text-white/90" :class="!asRow(row).isMovement && 'font-medium'">{{ asRow(row).name }}</span>
+            </div>
+          </td>
+          <td class="px-4 py-2.5 text-sm text-gray-500 dark:text-gray-400">{{ typeLabel(asRow(row).accountType) }}</td>
+          <td class="px-4 py-2.5 text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">{{ accountNatureLabel(asRow(row).accountType) }}</td>
+          <td class="px-4 py-2.5">
+            <Badge :variant="asRow(row).isMovement ? 'primary' : 'neutral'">{{ asRow(row).isMovement ? 'Movimiento' : 'Título' }}</Badge>
+          </td>
+          <td class="px-4 py-2.5">
+            <Badge :variant="asRow(row).isSystem ? 'neutral' : 'info'">{{ asRow(row).isSystem ? 'Sistema' : 'Propia' }}</Badge>
+          </td>
+          <td class="px-4 py-2.5">
+            <div class="flex flex-wrap gap-1">
+              <Badge :variant="asRow(row).isActive ? 'success' : 'neutral'">{{ asRow(row).isActive ? 'Activa' : 'Inactiva' }}</Badge>
+              <Badge v-if="asRow(row).hasMovements" variant="warning">Con asientos</Badge>
+            </div>
+          </td>
+          <td class="px-4 py-2.5 text-right">
+            <ActionsDropdown :items="rowActions(asRow(row))" />
+          </td>
+        </template>
+      </DataTable>
+      <div class="border-t border-gray-200 dark:border-gray-800">
+        <BasePagination
+          :current-page="page"
+          :total-pages="totalPages"
+          :total-items="rows.length"
+          :page-size="pageSize"
+          :page-size-options="[25, 50, 100, 200]"
+          show-page-size
+          @update:current-page="page = $event"
+          @update:page-size="(s) => { pageSize = s; page = 1 }"
         />
       </div>
-      <template #footer>
-        <BaseButton variant="secondary" @click="importModalOpen = false">Cancelar</BaseButton>
-        <BaseButton :loading="importing" @click="submitImportPcge">Importar seleccionadas</BaseButton>
-      </template>
-    </BaseModal>
+    </BaseCard>
+
+    <ContabilidadCuentaFormModal
+      v-model:open="formOpen"
+      :mode="formMode"
+      :account="formAccount"
+      :parent="formParent"
+      :destination-options="destinationOptions"
+      @saved="onSaved"
+    />
+    <ContabilidadImportPcgeModal v-model:open="importOpen" />
   </div>
 </template>

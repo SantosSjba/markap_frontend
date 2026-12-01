@@ -1,165 +1,211 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
-const { canWrite } = useApplicationAccess('contabilidad')
-
 import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
-import { computed, ref } from 'vue'
+import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
+import DataTable, { type DataTableColumn } from '@shared/presentation/components/ui/DataTable.vue'
+import ActionsDropdown, { type ActionItem } from '@shared/presentation/components/ui/ActionsDropdown.vue'
+import BasePagination from '@shared/presentation/components/ui/BasePagination.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
-import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
-import DataTable from '@shared/presentation/components/ui/DataTable.vue'
+import Badge from '@shared/presentation/components/ui/Badge.vue'
+import ExcelIcon from '@shared/presentation/components/ui/ExcelIcon.vue'
 import FormInput from '@shared/presentation/components/forms/FormInput.vue'
 import FormSelect from '@shared/presentation/components/forms/FormSelect.vue'
-import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
+import { useExcelExport } from '@shared/presentation/composables/useExcelExport'
+import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
+import { toCalendarDateString } from '@shared/utils/formatters'
+import { formatContabilidadDate, formatRate } from '../../../../presentation/utils/contabilidad-format'
+import {
+  FUNCTIONAL_CURRENCY,
+  useContabilidadCurrencies,
+} from '../../../../presentation/composables/useContabilidadCurrencies'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import {
+  useContabilidadDeleteExchangeRate,
   useContabilidadExchangeRates,
-  useContabilidadUpsertExchangeRate,
 } from '../composables/useContabilidadExchangeRates'
 import {
+  CONTABILIDAD_FX_SOURCE_LABELS,
   DEFAULT_CURRENCY_CODE,
   type ContabilidadExchangeRateDTO,
 } from '../../domain/exchange-rate.types'
-import { toCalendarDateString } from '@shared/utils/formatters'
-const now = new Date()
-const fromDate = ref(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`)
-const toDate = ref(toCalendarDateString())
+import { TIPOS_CAMBIO_COLUMN_HELP, TIPOS_CAMBIO_HELP, TIPOS_CAMBIO_KPI_HELP } from '../labels'
+import ContabilidadTipoCambioFormModal from '../components/ContabilidadTipoCambioFormModal.vue'
+import ContabilidadResolverTipoCambioModal from '../components/ContabilidadResolverTipoCambioModal.vue'
+
+const { canWrite, filterActions } = useApplicationAccess('contabilidad')
+
+const today = toCalendarDateString()
+const fromDate = ref(`${today.slice(0, 7)}-01`)
+const toDate = ref(today)
 const currencyFilter = ref(DEFAULT_CURRENCY_CODE)
 
 const listParams = computed(() => ({
-  fromDate: fromDate.value,
-  toDate: toDate.value,
+  fromDate: fromDate.value || undefined,
+  toDate: toDate.value || undefined,
   currencyCode: currencyFilter.value || undefined,
 }))
+const { data, isLoading, isError, error, refetch } = useContabilidadExchangeRates(listParams)
+const rows = computed(() =>
+  [...(data.value?.rates ?? [])].sort((a, b) => b.rateDate.localeCompare(a.rateDate) || a.currencyCode.localeCompare(b.currencyCode)),
+)
 
-const { data, isLoading, refetch } = useContabilidadExchangeRates(listParams)
-const rows = computed(() => data.value?.rates ?? [])
-
-const { mutate: upsertRate, isPending: saving } = useContabilidadUpsertExchangeRate()
-
-const modalOpen = ref(false)
-const form = ref({
-  rateDate: toDate.value,
-  currencyCode: DEFAULT_CURRENCY_CODE,
-  buyRate: '',
-  sellRate: '',
+const { data: currencies } = useContabilidadCurrencies()
+const currencyOptions = computed(() => {
+  const list = (currencies.value ?? []).filter((c) => c.code !== FUNCTIONAL_CURRENCY)
+  const opts = list.length
+    ? list.map((c) => ({ value: c.code, label: `${c.code} — ${c.name}` }))
+    : [
+        { value: 'USD', label: 'USD — Dólar estadounidense' },
+        { value: 'EUR', label: 'EUR — Euro' },
+      ]
+  return opts
 })
+const currencyFilterOptions = computed(() => [{ value: '', label: 'Todas las monedas' }, ...currencyOptions.value])
 
-const currencyOptions = [
-  { value: 'USD', label: 'USD — Dólar americano' },
-  { value: 'EUR', label: 'EUR — Euro' },
-]
+const latest = computed(() => rows.value[0] ?? null)
 
-const columns = [
-  { key: 'rateDate', label: 'Fecha', sortable: true },
+const page = ref(1)
+const pageSize = ref(20)
+watch(listParams, () => (page.value = 1))
+const totalPages = computed(() => Math.max(1, Math.ceil(rows.value.length / pageSize.value)))
+const pagedRows = computed(() => rows.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
+
+const columns: DataTableColumn[] = [
+  { key: 'rateDate', label: 'Fecha', help: TIPOS_CAMBIO_COLUMN_HELP.rateDate, card: 'title' },
   { key: 'currencyCode', label: 'Moneda' },
-  { key: 'buyRate', label: 'Compra', align: 'right' as const },
-  { key: 'sellRate', label: 'Venta', align: 'right' as const },
-  { key: 'source', label: 'Fuente' },
-  { key: 'actions', label: '', align: 'right' as const },
+  { key: 'buyRate', label: 'Compra', align: 'right', help: TIPOS_CAMBIO_COLUMN_HELP.buyRate },
+  { key: 'sellRate', label: 'Venta', align: 'right', help: TIPOS_CAMBIO_COLUMN_HELP.sellRate },
+  { key: 'source', label: 'Fuente', help: TIPOS_CAMBIO_COLUMN_HELP.source },
+  { key: 'actions', label: '', align: 'right', card: 'actions' },
 ]
 
+const formOpen = ref(false)
+const resolverOpen = ref(false)
+const editing = ref<ContabilidadExchangeRateDTO | null>(null)
 function openNew() {
-  form.value = {
-    rateDate: toDate.value,
-    currencyCode: currencyFilter.value || DEFAULT_CURRENCY_CODE,
-    buyRate: '',
-    sellRate: '',
-  }
-  modalOpen.value = true
+  editing.value = null
+  formOpen.value = true
+}
+const { mutate: deleteRate } = useContabilidadDeleteExchangeRate()
+async function confirmDelete(r: ContabilidadExchangeRateDTO) {
+  const ok = await markapAlert.confirmDanger({
+    title: 'Eliminar tipo de cambio',
+    text: `Se eliminará el TC ${r.currencyCode} del ${formatContabilidadDate(r.rateDate)}. Los comprobantes y asientos ya registrados conservan el tipo de cambio que guardaron; los nuevos usarán el último publicado antes de esa fecha. Queda registrado en auditoría.`,
+    confirmText: 'Eliminar',
+  })
+  if (ok) deleteRate(r.id)
 }
 
-function openEdit(row: ContabilidadExchangeRateDTO) {
-  form.value = {
-    rateDate: row.rateDate,
-    currencyCode: row.currencyCode,
-    buyRate: row.buyRate,
-    sellRate: row.sellRate,
-  }
-  modalOpen.value = true
+function rowActions(r: ContabilidadExchangeRateDTO): ActionItem[] {
+  return filterActions([
+    { label: 'Corregir', icon: 'lucide:pencil', onClick: () => { editing.value = r; formOpen.value = true } },
+    { label: 'Eliminar', icon: 'lucide:trash-2', danger: true, separator: true, onClick: () => void confirmDelete(r) },
+  ])
 }
 
-function submit() {
-  if (!form.value.rateDate || !form.value.buyRate || !form.value.sellRate) {
-    void markapAlert.toast.warning('Complete fecha y tipos de cambio')
-    return
-  }
-  upsertRate(
-    {
-      rateDate: form.value.rateDate,
-      currencyCode: form.value.currencyCode,
-      buyRate: form.value.buyRate,
-      sellRate: form.value.sellRate,
-      source: 'MANUAL',
-    },
-    {
-      onSuccess: () => {
-        modalOpen.value = false
-        void refetch()
-      },
-    },
-  )
+const sourceLabel = (s: string | null) => (s ? (CONTABILIDAD_FX_SOURCE_LABELS[s] ?? s) : '—')
+
+const { exportToExcel, isExporting } = useExcelExport()
+function handleExport() {
+  void exportToExcel({
+    fileName: `tipos_cambio_${today}`,
+    sheetName: 'Tipos de cambio',
+    columns: [
+      { header: 'Fecha', key: 'date', width: 12 },
+      { header: 'Moneda', key: 'currency', width: 10 },
+      { header: 'Compra', key: 'buy', width: 12 },
+      { header: 'Venta', key: 'sell', width: 12 },
+      { header: 'Fuente', key: 'source', width: 12 },
+    ],
+    rows: rows.value.map((r) => ({
+      date: formatContabilidadDate(r.rateDate),
+      currency: r.currencyCode,
+      buy: Number(r.buyRate),
+      sell: Number(r.sellRate),
+      source: sourceLabel(r.source),
+    })),
+  })
 }
+
+const asRate = (r: unknown) => r as ContabilidadExchangeRateDTO
 </script>
 
 <template>
-  <div class="w-full space-y-6">
-    <PageHeader
-      icon="lucide:coins"
-      title="Tipos de cambio"
-      subtitle="Registro diario de tipos de cambio para operaciones en moneda extranjera."
-    >
+  <div class="space-y-6">
+    <PageHeader title="Tipos de cambio" :help-items="TIPOS_CAMBIO_HELP.page">
       <template #actions>
-        <BaseButton variant="primary" @click="openNew">
-          <AppIcon icon="lucide:plus" :size="16" class="mr-1" />
-          Registrar tipo
-        </BaseButton>
+        <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <BaseButton variant="outline" :loading="isExporting" @click="handleExport">
+            <ExcelIcon class="h-5 w-5" />
+            Exportar
+          </BaseButton>
+          <BaseButton variant="outline" icon="lucide:search-check" @click="resolverOpen = true">Consultar TC</BaseButton>
+          <BaseButton v-if="canWrite" class="col-span-2" variant="primary" icon="lucide:plus" @click="openNew">Registrar TC</BaseButton>
+        </div>
       </template>
     </PageHeader>
 
-    <div class="flex flex-wrap gap-3 items-end">
-      <FormInput v-model="fromDate" label="Desde" type="date" class="w-40" />
-      <FormInput v-model="toDate" label="Hasta" type="date" class="w-40" />
-      <FormSelect v-model="currencyFilter" label="Moneda" :options="currencyOptions" class="w-48" />
-      <BaseButton variant="secondary" @click="refetch()">Filtrar</BaseButton>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatsCard compact title="Compra" :value="latest ? formatRate(latest.buyRate) : '—'" :subtitle="latest?.currencyCode" :help="TIPOS_CAMBIO_KPI_HELP.buy" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:arrow-down-to-line" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Venta" :value="latest ? formatRate(latest.sellRate) : '—'" :subtitle="latest?.currencyCode" :help="TIPOS_CAMBIO_KPI_HELP.sell" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:arrow-up-from-line" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Última publicación" :value="latest ? formatContabilidadDate(latest.rateDate) : '—'" :help="TIPOS_CAMBIO_KPI_HELP.date" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:calendar-check" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Registros" :value="String(rows.length)" subtitle="en el rango" :help="TIPOS_CAMBIO_KPI_HELP.count" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:list" :size="20" /></template>
+      </StatsCard>
     </div>
 
-    <BaseCard padding="none" class="block overflow-hidden">
-      <DataTable
-        :columns="columns"
-        :data="rows"
-        :loading="isLoading"
-        empty-text="Sin tipos de cambio en el rango seleccionado."
-        row-key="id"
-      >
-        <template #row="{ row }">
-          <td class="py-3 px-4 text-sm">{{ (row as ContabilidadExchangeRateDTO).rateDate }}</td>
-          <td class="py-3 px-4 text-sm font-mono">{{ (row as ContabilidadExchangeRateDTO).currencyCode }}</td>
-          <td class="py-3 px-4 text-sm text-right font-mono">{{ (row as ContabilidadExchangeRateDTO).buyRate }}</td>
-          <td class="py-3 px-4 text-sm text-right font-mono">{{ (row as ContabilidadExchangeRateDTO).sellRate }}</td>
-          <td class="py-3 px-4 text-sm">{{ (row as ContabilidadExchangeRateDTO).source ?? '—' }}</td>
-          <td class="py-3 px-4 text-right">
-            <BaseButton v-if="canWrite" variant="secondary" size="sm" @click="openEdit(row as ContabilidadExchangeRateDTO)">
-              Editar
-            </BaseButton>
-          </td>
-        </template>
-      </DataTable>
+    <BaseCard v-if="isError" padding="lg" class="block space-y-3 text-center">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">No se pudieron cargar los tipos de cambio</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400">{{ getApiErrorMessage(error) }}</p>
+      <BaseButton variant="outline" size="sm" @click="() => refetch()">Reintentar</BaseButton>
     </BaseCard>
 
-    <BaseModal v-model="modalOpen" title="Tipo de cambio" size="md">
-      <form class="space-y-4" @submit.prevent="submit">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <FormInput v-model="form.rateDate" label="Fecha" type="date" required />
-          <FormSelect v-model="form.currencyCode" label="Moneda" :options="currencyOptions" />
-          <FormInput v-model="form.buyRate" label="Tipo compra" type="number" min="0" step="0.000001" required />
-          <FormInput v-model="form.sellRate" label="Tipo venta" type="number" min="0" step="0.000001" required />
-        </div>
-        <div class="flex justify-end gap-2 pt-2">
-          <BaseButton type="button" variant="secondary" @click="modalOpen = false">Cancelar</BaseButton>
-          <BaseButton v-if="canWrite" type="submit" variant="primary" :loading="saving">Guardar</BaseButton>
-        </div>
-      </form>
-    </BaseModal>
+    <BaseCard v-else padding="none" class="block overflow-hidden">
+      <DataTable :columns="columns" :data="pagedRows" :loading="isLoading" row-key="id" empty-text="No hay tipos de cambio en este rango.">
+        <template #toolbar>
+          <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-3">
+            <FormInput v-model="fromDate" type="date" label="Desde" size="sm" />
+            <FormInput v-model="toDate" type="date" label="Hasta" size="sm" />
+            <FormSelect v-model="currencyFilter" label="Moneda" size="sm" :options="currencyFilterOptions" />
+          </div>
+        </template>
+        <template #row="{ row }">
+          <td class="px-4 py-3 text-sm text-gray-800 dark:text-white/90">{{ formatContabilidadDate(asRate(row).rateDate) }}</td>
+          <td class="px-4 py-3"><Badge variant="info">{{ asRate(row).currencyCode }}</Badge></td>
+          <td class="px-4 py-3 text-right font-mono text-sm tabular-nums">{{ formatRate(asRate(row).buyRate) }}</td>
+          <td class="px-4 py-3 text-right font-mono text-sm tabular-nums">{{ formatRate(asRate(row).sellRate) }}</td>
+          <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{{ sourceLabel(asRate(row).source) }}</td>
+          <td class="px-4 py-3 text-right"><ActionsDropdown :items="rowActions(asRate(row))" /></td>
+        </template>
+      </DataTable>
+      <div class="border-t border-gray-200 dark:border-gray-800">
+        <BasePagination
+          :current-page="page"
+          :total-pages="totalPages"
+          :total-items="rows.length"
+          :page-size="pageSize"
+          show-page-size
+          @update:current-page="page = $event"
+          @update:page-size="(s) => { pageSize = s; page = 1 }"
+        />
+      </div>
+    </BaseCard>
+
+    <ContabilidadTipoCambioFormModal
+      v-model:open="formOpen"
+      :rate="editing"
+      :currency-options="currencyOptions"
+      :default-currency="currencyFilter || DEFAULT_CURRENCY_CODE"
+    />
+    <ContabilidadResolverTipoCambioModal v-model:open="resolverOpen" :currency-options="currencyOptions" />
   </div>
 </template>

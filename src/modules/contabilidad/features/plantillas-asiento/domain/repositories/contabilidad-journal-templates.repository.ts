@@ -12,4 +12,5 @@ export interface ContabilidadJournalTemplatesRepository {
     body: UpdateJournalTemplateBody,
   ): Promise<ContabilidadJournalTemplateDTO>
   applyTemplate(id: string): Promise<ApplyJournalTemplateResultDTO>
+  deleteTemplate(id: string): Promise<void>
 }

@@ -1,4 +1,4 @@
-import type { ContabilidadAuditLogsResponse } from '../audit.types'
+import type { ContabilidadAuditLogsResponse, ListContabilidadAuditParams } from '../audit.types'
 export interface AuditRepository {
-  list(params: Record<string, string | undefined>): Promise<ContabilidadAuditLogsResponse>
+  list(params: ListContabilidadAuditParams): Promise<ContabilidadAuditLogsResponse>
 }

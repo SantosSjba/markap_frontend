@@ -61,3 +61,16 @@ export function useContabilidadApplyJournalTemplate() {
       void markapAlert.toast.error('No se pudo aplicar la plantilla', getApiErrorMessage(e)),
   })
 }
+
+export function useContabilidadDeleteJournalTemplate() {
+  const templatesRepository = useService(templatesRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => templatesRepository.deleteTemplate(id),
+    onSuccess: async () => {
+      await invalidateContabilidadJournalTemplatesCache(qc)
+      void markapAlert.toast.success('Plantilla eliminada')
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudo eliminar', getApiErrorMessage(e)),
+  })
+}

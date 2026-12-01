@@ -1,6 +1,6 @@
 import { apiClient } from '@shared/infrastructure/http/api-client'
 import { getContabilidadApiScope } from '../../../../config/api-scope'
-import type { ContabilidadPeriodDTO, ContabilidadPeriodsResponse } from '../../domain/period.types'
+import type { ContabilidadPeriodsResponse } from '../../domain/period.types'
 import type { ContabilidadPeriodsRepository } from '../../domain/repositories/contabilidad-periods.repository'
 function qs(params: Record<string, string | undefined>) {
   const u = new URLSearchParams()
@@ -18,8 +18,13 @@ export const contabilidadPeriodsApiRepository: ContabilidadPeriodsRepository = {
       )
       .then((r) => r.data),
 
-  setStatus: (id, status) =>
-    apiClient
-      .patch<ContabilidadPeriodDTO>(`/contabilidad-periods/${id}/status?${qs({})}`, { status })
-      .then((r) => r.data),
+  createYear: (year) => {
+    const { legalEntityId } = getContabilidadApiScope() as { legalEntityId?: string }
+    return apiClient
+      .post<ContabilidadPeriodsResponse>(`/contabilidad-periods/year?${qs({})}`, {
+        year,
+        ...(legalEntityId ? { legalEntityId } : {}),
+      })
+      .then((r) => r.data)
+  },
 }

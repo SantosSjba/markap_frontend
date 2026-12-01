@@ -6,16 +6,17 @@ import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import { CONTABILIDAD_PERIOD_STATUS_LABELS } from '../../features/periodos/domain/period.types'
 import { useContabilidadContext } from '../composables/useContabilidadContext'
+import { periodName } from '../utils/contabilidad-format'
 const { initializing, initError, activeEntity, activePeriod, retryInit } = useContabilidadContext()
 
 const contextLabel = computed(() => {
-  if (initializing.value) return 'Inicializando contexto contable…'
+  if (initializing.value && !activeEntity.value) return 'Cargando empresa y periodo…'
   if (!activeEntity.value) return 'Sin empresa activa'
-  const entity = `${activeEntity.value.ruc} — ${activeEntity.value.legalName}`
-  if (!activePeriod.value) return entity
-  const period = `${activePeriod.value.label} ${activePeriod.value.year}`
-  const status = CONTABILIDAD_PERIOD_STATUS_LABELS[activePeriod.value.status]
-  return `${entity} · ${period} · ${status}`
+  const entity = `${activeEntity.value.legalName} · RUC ${activeEntity.value.ruc}`
+  if (!activePeriod.value) return `${entity} · sin periodo activo`
+  // `label` ya trae el año («Octubre 2026»): no se repite.
+  const period = activePeriod.value.label || periodName(activePeriod.value.year, activePeriod.value.month)
+  return `${entity} · ${period}`
 })
 
 const periodOpen = computed(() => activePeriod.value?.status === 'OPEN')
@@ -23,7 +24,7 @@ const periodOpen = computed(() => activePeriod.value?.status === 'OPEN')
 
 <template>
   <div
-    class="mb-4 flex flex-col gap-2 rounded-lg border py-2 text-sm sm:flex-row sm:items-center sm:justify-between border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-dark"
+    class="mb-4 flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-dark"
   >
     <div
       v-if="initError"
@@ -53,9 +54,11 @@ const periodOpen = computed(() => activePeriod.value?.status === 'OPEN')
 
       <RouterLink
         to="/contabilidad/configuracion?tab=contexto"
-        class="text-xs font-medium shrink-0 hover:underline text-brand-500 dark:text-brand-400"
+        class="inline-flex items-center gap-1 text-xs font-medium shrink-0 hover:underline text-brand-500 dark:text-brand-400"
+        title="Cambiar empresa o periodo activo"
       >
-        Cambiar en configuración
+        <AppIcon icon="lucide:arrow-left-right" :size="13" />
+        Cambiar empresa o periodo
       </RouterLink>
     </template>
   </div>

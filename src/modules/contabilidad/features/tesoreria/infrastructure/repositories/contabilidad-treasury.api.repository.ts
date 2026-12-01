@@ -5,14 +5,16 @@ import type {
   ContabilidadBankReconciliationDTO,
   ContabilidadCashBoxDTO,
   ContabilidadTreasuryMovementDTO,
+  ContabilidadTreasuryMovementsResponse,
+  TreasuryTransfersResponse,
 } from '../../domain/treasury.types'
 import type { ContabilidadTreasuryRepository } from '../../domain/repositories/contabilidad-treasury.repository'
-function qs(extra?: Record<string, string | undefined>) {
+function qs(extra?: object) {
   const u = new URLSearchParams()
   u.set('applicationSlug', CONTABILIDAD_TREASURY_APP_SLUG)
   if (extra) {
     Object.entries(extra).forEach(([k, v]) => {
-      if (v !== undefined && v !== '') u.set(k, String(v))
+      if (v !== undefined && v !== null && v !== '') u.set(k, String(v))
     })
   }
   return u.toString()
@@ -22,6 +24,16 @@ export const contabilidadTreasuryApiRepository: ContabilidadTreasuryRepository =
   listCashBoxes: () =>
     apiClient
       .get<{ cashBoxes: ContabilidadCashBoxDTO[] }>(`/contabilidad-treasury/cash-boxes?${qs()}`)
+      .then((r) => r.data),
+
+  createCashBox: (body) =>
+    apiClient
+      .post<ContabilidadCashBoxDTO>(`/contabilidad-treasury/cash-boxes?${qs()}`, body)
+      .then((r) => r.data),
+
+  updateCashBox: (id, body) =>
+    apiClient
+      .patch<ContabilidadCashBoxDTO>(`/contabilidad-treasury/cash-boxes/${id}?${qs()}`, body)
       .then((r) => r.data),
 
   listBankAccounts: () =>
@@ -43,10 +55,7 @@ export const contabilidadTreasuryApiRepository: ContabilidadTreasuryRepository =
 
   listMovements: (params) =>
     apiClient
-      .get<{
-        movements: ContabilidadTreasuryMovementDTO[]
-        movementTypeLabels: Record<string, string>
-      }>(`/contabilidad-treasury/movements?${qs(params as Record<string, string | undefined>)}`)
+      .get<ContabilidadTreasuryMovementsResponse>(`/contabilidad-treasury/movements?${qs(params)}`)
       .then((r) => r.data),
 
   createMovement: (body) =>
@@ -61,11 +70,25 @@ export const contabilidadTreasuryApiRepository: ContabilidadTreasuryRepository =
       }>(`/contabilidad-treasury/transfers?${qs()}`, body)
       .then((r) => r.data),
 
+  cancelMovement: (id, body) =>
+    apiClient.post(`/contabilidad-treasury/movements/${id}/cancel?${qs()}`, body).then((r) => r.data),
+
+  listTransfers: (params) =>
+    apiClient
+      .get<TreasuryTransfersResponse>(`/contabilidad-treasury/transfers?${qs(params)}`)
+      .then((r) => r.data),
+
+  cancelTransfer: (transferGroupId, body) =>
+    apiClient
+      .post(`/contabilidad-treasury/transfers/${transferGroupId}/cancel?${qs()}`, body)
+      .then((r) => r.data),
+
   getReconciliation: (bankAccountId, periodId) =>
     apiClient
       .get<{
         reconciliation: ContabilidadBankReconciliationDTO | null
         movements: ContabilidadTreasuryMovementDTO[]
+        statusLabels?: Record<string, string>
       }>(`/contabilidad-treasury/reconciliations?${qs({ bankAccountId, periodId })}`)
       .then((r) => r.data),
 
@@ -85,10 +108,11 @@ export const contabilidadTreasuryApiRepository: ContabilidadTreasuryRepository =
       )
       .then((r) => r.data),
 
-  closeReconciliation: (id) =>
+  closeReconciliation: (id, justification) =>
     apiClient
       .patch<ContabilidadBankReconciliationDTO>(
         `/contabilidad-treasury/reconciliations/${id}/close?${qs()}`,
+        justification ? { justification } : {},
       )
       .then((r) => r.data),
 }

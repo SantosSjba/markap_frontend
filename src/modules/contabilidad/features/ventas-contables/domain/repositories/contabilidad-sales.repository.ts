@@ -1,17 +1,6 @@
-import type {
-  ContabilidadCustomerDTO,
-  ContabilidadSalesCollectionDTO,
-  ContabilidadSalesCreditNoteDTO,
-  ContabilidadSalesDebitNoteDTO,
-  ContabilidadSalesInvoiceDTO,
-  CreateCustomerBody,
-  CreateSalesCollectionBody,
-  CreateSalesCreditNoteBody,
-  CreateSalesDebitNoteBody,
-  CreateSalesInvoiceBody,
-  ListSalesInvoicesParams,
-  UpdateCustomerBody,
-} from '../sales.types'
+import type { ContabilidadCustomerDTO, ContabilidadSalesCollectionDTO, ContabilidadSalesInvoiceDTO, ContabilidadSalesInvoicesResponse, ContabilidadSalesNoteDTO, CreateCustomerBody, CreateSalesCollectionBody, CreateSalesNoteBody, CreateSalesInvoiceBody, ListSalesCollectionsParams, ListSalesInvoicesParams, ListSalesNotesParams, UpdateCustomerBody } from '../sales.types'
+import type { CancelDocumentBody } from '../../../../domain/document.types'
+
 export interface ContabilidadSalesRepository {
   listCustomers(params?: {
     search?: string
@@ -20,31 +9,22 @@ export interface ContabilidadSalesRepository {
   createCustomer(body: CreateCustomerBody): Promise<ContabilidadCustomerDTO>
   updateCustomer(id: string, body: UpdateCustomerBody): Promise<ContabilidadCustomerDTO>
 
-  listInvoices(params?: ListSalesInvoicesParams): Promise<{
-    invoices: ContabilidadSalesInvoiceDTO[]
-    statusLabels: Record<string, string>
-    taxAffectationLabels: Record<string, string>
-    documentTypeLabels: Record<string, string>
-  }>
+  listInvoices(params?: ListSalesInvoicesParams): Promise<ContabilidadSalesInvoicesResponse>
+  getInvoice(id: string): Promise<ContabilidadSalesInvoiceDTO>
   createInvoice(body: CreateSalesInvoiceBody): Promise<ContabilidadSalesInvoiceDTO>
-  cancelInvoice(id: string): Promise<ContabilidadSalesInvoiceDTO>
+  cancelInvoice(id: string, body?: CancelDocumentBody): Promise<ContabilidadSalesInvoiceDTO>
 
-  listCreditNotes(params?: { periodId?: string; customerId?: string; search?: string }): Promise<{
-    creditNotes: ContabilidadSalesCreditNoteDTO[]
-  }>
-  createCreditNote(body: CreateSalesCreditNoteBody): Promise<ContabilidadSalesCreditNoteDTO>
+  listCreditNotes(params?: ListSalesNotesParams): Promise<{ creditNotes: ContabilidadSalesNoteDTO[] }>
+  createCreditNote(body: CreateSalesNoteBody): Promise<ContabilidadSalesNoteDTO>
+  cancelCreditNote(id: string, body: CancelDocumentBody): Promise<ContabilidadSalesNoteDTO>
 
-  listDebitNotes(params?: { periodId?: string; customerId?: string; search?: string }): Promise<{
-    debitNotes: ContabilidadSalesDebitNoteDTO[]
-  }>
-  createDebitNote(body: CreateSalesDebitNoteBody): Promise<ContabilidadSalesDebitNoteDTO>
+  listDebitNotes(params?: ListSalesNotesParams): Promise<{ debitNotes: ContabilidadSalesNoteDTO[] }>
+  createDebitNote(body: CreateSalesNoteBody): Promise<ContabilidadSalesNoteDTO>
+  cancelDebitNote(id: string, body: CancelDocumentBody): Promise<ContabilidadSalesNoteDTO>
 
-  listCollections(params?: {
-    periodId?: string
-    customerId?: string
-    invoiceId?: string
-  }): Promise<{
+  listCollections(params?: ListSalesCollectionsParams): Promise<{
     collections: ContabilidadSalesCollectionDTO[]
   }>
   createCollection(body: CreateSalesCollectionBody): Promise<ContabilidadSalesCollectionDTO>
+  cancelCollection(id: string, body: CancelDocumentBody): Promise<ContabilidadSalesCollectionDTO>
 }

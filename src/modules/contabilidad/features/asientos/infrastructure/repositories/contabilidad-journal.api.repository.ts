@@ -44,10 +44,11 @@ export const contabilidadJournalApiRepository: ContabilidadJournalRepository = {
       .post<ContabilidadJournalEntryDetailDTO>(`/contabilidad-journal-entries/${id}/post?${qs()}`)
       .then((r) => r.data),
 
-  reverse: (id) =>
+  reverse: (id, body) =>
     apiClient
       .post<ContabilidadJournalEntryDetailDTO>(
         `/contabilidad-journal-entries/${id}/reverse?${qs()}`,
+        body ?? {},
       )
       .then((r) => r.data),
 }

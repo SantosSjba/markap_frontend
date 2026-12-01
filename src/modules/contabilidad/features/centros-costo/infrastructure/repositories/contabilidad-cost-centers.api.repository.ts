@@ -37,4 +37,9 @@ export const contabilidadCostCentersApiRepository: ContabilidadCostCentersReposi
         `/contabilidad-cost-centers/${id}/deactivate?${qs({ ...scope })}`,
       )
       .then((r) => r.data),
+
+  createDefaults: () =>
+    apiClient
+      .post<ContabilidadCostCenterDTO[]>(`/contabilidad-cost-centers/defaults?${qs({ ...scope })}`)
+      .then((r) => r.data),
 }

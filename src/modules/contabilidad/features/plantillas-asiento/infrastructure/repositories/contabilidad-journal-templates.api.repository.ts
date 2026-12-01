@@ -21,4 +21,9 @@ export const contabilidadJournalTemplatesApiRepository: ContabilidadJournalTempl
     apiClient
       .post(`/contabilidad-extensions/journal-templates/${id}/apply?${qs()}`)
       .then((r) => r.data),
+
+  deleteTemplate: (id) =>
+    apiClient
+      .delete(`/contabilidad-extensions/journal-templates/${id}?${qs()}`)
+      .then(() => undefined),
 }

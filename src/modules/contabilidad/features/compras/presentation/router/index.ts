@@ -11,16 +11,29 @@ export const contabilidadComprasRoutes: RouteRecordRaw[] = [
     meta: { title: 'Facturas de compra' },
   },
   {
+    path: 'facturas/nueva',
+    name: 'contabilidad-compras-comprobante-nuevo',
+    component: () => import('../views/ContabilidadCompraNuevaView.vue'),
+    meta: { title: 'Registrar compra' },
+  },
+  {
+    path: 'comprobantes/:id',
+    name: 'contabilidad-compras-comprobante-detalle',
+    component: () => import('../views/ContabilidadCompraDetalleView.vue'),
+    // Resalta «Facturas de compra» en el menú lateral
+    meta: { title: 'Comprobante de compra', menuPath: '/contabilidad/compras/facturas' },
+  },
+  {
     path: 'notas-credito',
     name: 'contabilidad-compras-notas-credito',
-    component: () => import('../views/ContabilidadComprasNotasCreditoView.vue'),
-    meta: { title: 'Notas de crédito' },
+    component: () => import('../views/ContabilidadComprasNotasView.vue'),
+    meta: { title: 'Notas de crédito', noteKind: 'CREDIT' },
   },
   {
     path: 'notas-debito',
     name: 'contabilidad-compras-notas-debito',
-    component: () => import('../views/ContabilidadComprasNotasDebitoView.vue'),
-    meta: { title: 'Notas de débito' },
+    component: () => import('../views/ContabilidadComprasNotasView.vue'),
+    meta: { title: 'Notas de débito', noteKind: 'DEBIT' },
   },
   {
     path: 'proveedores',
@@ -36,6 +49,6 @@ export const contabilidadComprasRoutes: RouteRecordRaw[] = [
   },
   {
     path: 'registrar',
-    redirect: '/contabilidad/compras/facturas',
+    redirect: '/contabilidad/compras/facturas/nueva',
   },
 ]

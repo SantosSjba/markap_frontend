@@ -1,45 +1,40 @@
 import type {
-  ContabilidadPurchaseCreditNoteDTO,
-  ContabilidadPurchaseDebitNoteDTO,
+  CancelDocumentBody,
   ContabilidadPurchaseInvoiceDTO,
+  ContabilidadPurchaseInvoicesResponse,
+  ContabilidadPurchaseNoteDTO,
   ContabilidadPurchasePaymentDTO,
   ContabilidadSupplierDTO,
-  CreatePurchaseCreditNoteBody,
-  CreatePurchaseDebitNoteBody,
   CreatePurchaseInvoiceBody,
+  CreatePurchaseNoteBody,
   CreatePurchasePaymentBody,
   CreateSupplierBody,
   ListPurchaseInvoicesParams,
+  ListPurchaseNotesParams,
+  ListPurchasePaymentsParams,
   ListSuppliersParams,
   UpdateSupplierBody,
 } from '../purchases.types'
+
 export interface ContabilidadPurchasesRepository {
   listSuppliers(params?: ListSuppliersParams): Promise<{ suppliers: ContabilidadSupplierDTO[] }>
   createSupplier(body: CreateSupplierBody): Promise<ContabilidadSupplierDTO>
   updateSupplier(id: string, body: UpdateSupplierBody): Promise<ContabilidadSupplierDTO>
 
-  listInvoices(params?: ListPurchaseInvoicesParams): Promise<{
-    invoices: ContabilidadPurchaseInvoiceDTO[]
-    statusLabels: Record<string, string>
-    taxAffectationLabels: Record<string, string>
-    documentTypeLabels: Record<string, string>
-  }>
+  listInvoices(params?: ListPurchaseInvoicesParams): Promise<ContabilidadPurchaseInvoicesResponse>
   getInvoice(id: string): Promise<ContabilidadPurchaseInvoiceDTO>
   createInvoice(body: CreatePurchaseInvoiceBody): Promise<ContabilidadPurchaseInvoiceDTO>
-  cancelInvoice(id: string): Promise<ContabilidadPurchaseInvoiceDTO>
+  cancelInvoice(id: string, body?: CancelDocumentBody): Promise<ContabilidadPurchaseInvoiceDTO>
 
-  listCreditNotes(params?: { periodId?: string; supplierId?: string; search?: string }): Promise<{
-    creditNotes: ContabilidadPurchaseCreditNoteDTO[]
-  }>
-  createCreditNote(body: CreatePurchaseCreditNoteBody): Promise<ContabilidadPurchaseCreditNoteDTO>
+  listCreditNotes(params?: ListPurchaseNotesParams): Promise<{ creditNotes: ContabilidadPurchaseNoteDTO[] }>
+  createCreditNote(body: CreatePurchaseNoteBody): Promise<ContabilidadPurchaseNoteDTO>
+  cancelCreditNote(id: string, body: CancelDocumentBody): Promise<ContabilidadPurchaseNoteDTO>
 
-  listDebitNotes(params?: { periodId?: string; supplierId?: string; search?: string }): Promise<{
-    debitNotes: ContabilidadPurchaseDebitNoteDTO[]
-  }>
-  createDebitNote(body: CreatePurchaseDebitNoteBody): Promise<ContabilidadPurchaseDebitNoteDTO>
+  listDebitNotes(params?: ListPurchaseNotesParams): Promise<{ debitNotes: ContabilidadPurchaseNoteDTO[] }>
+  createDebitNote(body: CreatePurchaseNoteBody): Promise<ContabilidadPurchaseNoteDTO>
+  cancelDebitNote(id: string, body: CancelDocumentBody): Promise<ContabilidadPurchaseNoteDTO>
 
-  listPayments(params?: { periodId?: string; supplierId?: string; invoiceId?: string }): Promise<{
-    payments: ContabilidadPurchasePaymentDTO[]
-  }>
+  listPayments(params?: ListPurchasePaymentsParams): Promise<{ payments: ContabilidadPurchasePaymentDTO[] }>
   createPayment(body: CreatePurchasePaymentBody): Promise<ContabilidadPurchasePaymentDTO>
+  cancelPayment(id: string, body: CancelDocumentBody): Promise<ContabilidadPurchasePaymentDTO>
 }

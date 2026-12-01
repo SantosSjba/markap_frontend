@@ -6,9 +6,11 @@ import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { invalidateModuleQueries } from '@shared/utils/invalidateModuleQueries'
 import type {
+  CancelTreasuryBody,
   CreateTreasuryMovementBody,
   CreateTreasuryTransferBody,
   ListTreasuryMovementsParams,
+  ListTreasuryTransfersParams,
 } from '../../domain/treasury.types'
 export const contabilidadTreasuryKeys = {
   root: ['contabilidad-treasury'] as const,
@@ -16,6 +18,8 @@ export const contabilidadTreasuryKeys = {
   bankAccounts: () => [...contabilidadTreasuryKeys.root, 'bank-accounts'] as const,
   movements: (params: ListTreasuryMovementsParams) =>
     [...contabilidadTreasuryKeys.root, 'movements', params] as const,
+  transfers: (params: ListTreasuryTransfersParams) =>
+    [...contabilidadTreasuryKeys.root, 'transfers', params] as const,
   reconciliation: (bankAccountId: string, periodId: string) =>
     [...contabilidadTreasuryKeys.root, 'reconciliation', bankAccountId, periodId] as const,
 }
@@ -38,6 +42,17 @@ export function useContabilidadBankAccounts() {
   return useQuery({
     queryKey: contabilidadTreasuryKeys.bankAccounts(),
     queryFn: () => treasuryRepository.listBankAccounts(),
+    staleTime: 10_000,
+  })
+}
+
+/** Transferencias agrupadas en el servidor (ambas patas, importes y diferencia de cambio). */
+export function useContabilidadTreasuryTransfers(params: Ref<ListTreasuryTransfersParams>) {
+  const treasuryRepository = useService(treasuryRepositoryKey)
+  return useQuery({
+    queryKey: computed(() => contabilidadTreasuryKeys.transfers(params.value)),
+    queryFn: () => treasuryRepository.listTransfers(params.value),
+    enabled: computed(() => Boolean(params.value.periodId || params.value.dateFrom)),
     staleTime: 10_000,
   })
 }
@@ -137,11 +152,73 @@ export function useContabilidadCloseReconciliation() {
   const treasuryRepository = useService(treasuryRepositoryKey)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => treasuryRepository.closeReconciliation(id),
+    mutationFn: (args: string | { id: string; justification?: string | null }) =>
+      typeof args === 'string'
+        ? treasuryRepository.closeReconciliation(args)
+        : treasuryRepository.closeReconciliation(args.id, args.justification),
     onSuccess: async () => {
       await invalidateContabilidadTreasuryCache(qc)
       void markapAlert.toast.success('Conciliación cerrada')
     },
     onError: (e) => void markapAlert.toast.error('No se pudo cerrar', getApiErrorMessage(e)),
   })
+}
+
+function useTreasuryMutation<TVars, TResult>(fn: (vars: TVars) => Promise<TResult>, success: string, failure: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: async () => {
+      await invalidateContabilidadTreasuryCache(qc)
+      void markapAlert.toast.success(success)
+    },
+    onError: (e) => void markapAlert.toast.error(failure, getApiErrorMessage(e)),
+  })
+}
+
+export function useContabilidadCreateCashBox() {
+  const repo = useService(treasuryRepositoryKey)
+  return useTreasuryMutation(
+    (body: { code: string; name: string; accountId: string }) => repo.createCashBox(body),
+    'Caja creada',
+    'No se pudo crear',
+  )
+}
+
+export function useContabilidadUpdateCashBox() {
+  const repo = useService(treasuryRepositoryKey)
+  return useTreasuryMutation(
+    ({ id, body }: { id: string; body: Partial<{ code: string; name: string; accountId: string; isActive: boolean }> }) =>
+      repo.updateCashBox(id, body),
+    'Caja actualizada',
+    'No se pudo actualizar',
+  )
+}
+
+export function useContabilidadUpdateBankAccount() {
+  const repo = useService(treasuryRepositoryKey)
+  return useTreasuryMutation(
+    ({ id, body }: { id: string; body: Parameters<typeof repo.updateBankAccount>[1] }) => repo.updateBankAccount(id, body),
+    'Cuenta bancaria actualizada',
+    'No se pudo actualizar',
+  )
+}
+
+export function useContabilidadCancelTreasuryMovement() {
+  const repo = useService(treasuryRepositoryKey)
+  return useTreasuryMutation(
+    ({ id, body }: { id: string; body: CancelTreasuryBody }) => repo.cancelMovement(id, body),
+    'Movimiento anulado',
+    'No se pudo anular',
+  )
+}
+
+export function useContabilidadCancelTreasuryTransfer() {
+  const repo = useService(treasuryRepositoryKey)
+  return useTreasuryMutation(
+    ({ transferGroupId, body }: { transferGroupId: string; body: CancelTreasuryBody }) =>
+      repo.cancelTransfer(transferGroupId, body),
+    'Transferencia anulada',
+    'No se pudo anular',
+  )
 }

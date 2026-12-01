@@ -10,7 +10,7 @@ export interface ContabilidadJournalTemplateLineDTO {
   defaultCredit: string
   costCenterId: string | null
   costCenterCode: string | null
-  costCenterName: string | null
+  costCenterName?: string | null
   description: string | null
 }
 
@@ -25,6 +25,8 @@ export interface ContabilidadJournalTemplateDTO {
 }
 
 export interface JournalTemplateLineInput {
+  /** Obligatorio en el backend (orden de la línea, desde 1). */
+  lineNumber: number
   accountId: string
   defaultDebit?: number | string
   defaultCredit?: number | string
@@ -49,8 +51,8 @@ export interface UpdateJournalTemplateBody {
 export interface JournalTemplateLineFormRow {
   key: string
   accountId: string
-  defaultDebit: string
-  defaultCredit: string
+  defaultDebit: string | number
+  defaultCredit: string | number
   costCenterId: string
   description: string
 }
@@ -73,8 +75,8 @@ export function linesFromTemplate(
   return template.lines.map((line) => ({
     key: line.id,
     accountId: line.accountId,
-    defaultDebit: line.defaultDebit !== '0.00' ? line.defaultDebit : '',
-    defaultCredit: line.defaultCredit !== '0.00' ? line.defaultCredit : '',
+    defaultDebit: Number(line.defaultDebit) > 0 ? line.defaultDebit : '',
+    defaultCredit: Number(line.defaultCredit) > 0 ? line.defaultCredit : '',
     costCenterId: line.costCenterId ?? '',
     description: line.description ?? '',
   }))
@@ -96,13 +98,28 @@ export interface ApplyJournalTemplateResultDTO {
   }[]
 }
 
+/** Importe sugerido de la plantilla: vacío → 0; acepta coma decimal y separador de miles. */
+export function templateAmount(value: string | number | null | undefined): number {
+  if (value === null || value === undefined || value === '') return 0
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? Math.round(value * 100) / 100 : 0
+  const n = Number(value.trim().replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0
+}
+
+export function templateTotals(lines: JournalTemplateLineFormRow[]) {
+  const debit = lines.reduce((s, l) => s + templateAmount(l.defaultDebit), 0)
+  const credit = lines.reduce((s, l) => s + templateAmount(l.defaultCredit), 0)
+  return { debit: Math.round(debit * 100) / 100, credit: Math.round(credit * 100) / 100 }
+}
+
 export function linesToBody(lines: JournalTemplateLineFormRow[]): JournalTemplateLineInput[] {
   return lines
     .filter((line) => line.accountId)
-    .map((line) => ({
+    .map((line, index) => ({
+      lineNumber: index + 1,
       accountId: line.accountId,
-      defaultDebit: line.defaultDebit || '0',
-      defaultCredit: line.defaultCredit || '0',
+      defaultDebit: templateAmount(line.defaultDebit),
+      defaultCredit: templateAmount(line.defaultCredit),
       costCenterId: line.costCenterId || null,
       description: line.description.trim() || null,
     }))

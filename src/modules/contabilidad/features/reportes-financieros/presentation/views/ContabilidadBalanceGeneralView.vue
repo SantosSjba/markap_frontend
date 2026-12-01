@@ -1,121 +1,197 @@
 <script setup lang="ts">
-import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import { computed } from 'vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
+import BaseAlert from '@shared/presentation/components/ui/BaseAlert.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
+import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
-import { useContabilidadActivePeriod } from '../../../../presentation/composables/useContabilidadActivePeriod'
-import { formatPen } from '../../../asientos/domain/journal.utils'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
+import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
+import FinancialReportToolbar from '../components/FinancialReportToolbar.vue'
+import StatementTable, { type StatementTableRow } from '../components/StatementTable.vue'
+import { useFinancialReportFilters } from '../composables/useFinancialReportFilters'
 import { useContabilidadBalanceSheet } from '../composables/useContabilidadFinancialStatements'
 import { useContabilidadFinancialExport } from '../composables/useContabilidadFinancialExport'
-import FinancialStatementSection from '../components/FinancialStatementSection.vue'
-const { activePeriod } = useContabilidadActivePeriod()
-const periodId = computed(() => activePeriod.value?.id)
+import type { FinancialExportFormat } from '../../domain/financial-export.types'
+import type { FinancialStatementLineDTO, FinancialStatementSectionDTO } from '../../domain/financial.types'
+import { BALANCE_HELP, EQUITY_LINE_HELP } from '../../domain/report-labels'
+import { formatDmy, formatPen, selectionSubtitle, toAmount } from '../../domain/report-format'
 
-const { data, isLoading, isError, refetch } = useContabilidadBalanceSheet(periodId)
-const showPrior = computed(() => Boolean(data.value?.priorPeriodId))
-const { exportFinancialStatement, isExporting } = useContabilidadFinancialExport()
+const filters = useFinancialReportFilters()
+const { query } = filters
+const { data, isLoading, isFetching, isError, error, refetch } = useContabilidadBalanceSheet(query)
+const { exportReport, exportingFormat } = useContabilidadFinancialExport()
 
-function exportExcel() {
-  if (!periodId.value) return
-  void exportFinancialStatement('balance-sheet', periodId.value, 'excel')
+const showPrior = computed(() => Boolean(data.value?.selection.prior))
+const subtitle = computed(() =>
+  selectionSubtitle(data.value?.selection, {
+    asOf: true,
+    entityName: filters.showEntitySelector.value ? data.value?.selection.legalName : undefined,
+  }),
+)
+const currentLabel = computed(() => (data.value ? `Al ${formatDmy(data.value.asOf)}` : 'Actual'))
+const priorLabel = computed(() => (data.value?.priorAsOf ? `Al ${formatDmy(data.value.priorAsOf)}` : 'Comparativo'))
+
+function lineRows(lines: FinancialStatementLineDTO[], indent = 1): StatementTableRow[] {
+  return lines.map((l) => ({
+    key: l.accountId,
+    code: l.accountCode && l.accountCode !== '—' ? l.accountCode : undefined,
+    label: l.accountName,
+    amount: l.amount,
+    priorAmount: l.priorAmount,
+    indent,
+    help: EQUITY_LINE_HELP[l.accountId],
+  }))
 }
 
-function exportPdf() {
-  if (!periodId.value) return
-  void exportFinancialStatement('balance-sheet', periodId.value, 'pdf')
+function groupRows(
+  prefix: string,
+  heading: string,
+  section: FinancialStatementSectionDTO,
+  totalLabel: string,
+): StatementTableRow[] {
+  return [
+    { key: `${prefix}-h`, label: heading, amount: null, kind: 'heading' },
+    ...lineRows(section.lines),
+    {
+      key: `${prefix}-t`,
+      label: totalLabel,
+      amount: section.total,
+      priorAmount: section.priorTotal ?? null,
+      kind: 'subtotal',
+    },
+  ]
+}
+
+const assetRows = computed<StatementTableRow[]>(() => {
+  const d = data.value
+  if (!d) return []
+  return [
+    ...groupRows('ac', 'Activo corriente', d.assets.current, 'Total activo corriente'),
+    ...groupRows('anc', 'Activo no corriente', d.assets.nonCurrent, 'Total activo no corriente'),
+    { key: 'at', label: 'Total activo', amount: d.assets.total, priorAmount: d.assets.priorTotal ?? null, kind: 'total' },
+  ]
+})
+
+const liabilityEquityRows = computed<StatementTableRow[]>(() => {
+  const d = data.value
+  if (!d) return []
+  return [
+    ...groupRows('pc', 'Pasivo corriente', d.liabilities.current, 'Total pasivo corriente'),
+    ...groupRows('pnc', 'Pasivo no corriente', d.liabilities.nonCurrent, 'Total pasivo no corriente'),
+    { key: 'pt', label: 'Total pasivo', amount: d.liabilities.total, priorAmount: d.liabilities.priorTotal ?? null, kind: 'subtotal' },
+    ...groupRows('pat', 'Patrimonio', d.equity, 'Total patrimonio'),
+    {
+      key: 'ppt',
+      label: 'Total pasivo y patrimonio',
+      amount: d.totalLiabilitiesAndEquity,
+      priorAmount: d.priorTotalLiabilitiesAndEquity,
+      kind: 'total',
+    },
+  ]
+})
+
+const hasUnclosedPriorYears = computed(() => Math.abs(toAmount(data.value?.priorYearsResult) ?? 0) > 0.004)
+
+const balanceHelp =
+  'Activo = Pasivo + Patrimonio a la fecha de corte. Si hay diferencia, revise asientos descuadrados o cuentas de balance sin tipo en el plan de cuentas.'
+
+function onExport(format: FinancialExportFormat) {
+  if (!query.value) return
+  void exportReport({ kind: 'balance-sheet', format, query: query.value })
 }
 </script>
 
 <template>
-  <div class="financial-report-print w-full space-y-6">
+  <div class="w-full space-y-5">
     <PageHeader
       icon="lucide:scale"
       title="Balance general"
-      :subtitle="data ? `Al ${data.asOfLabel} · comparativo con periodo anterior` : 'Saldos acumulados por cuenta PCGE'"
-    >
-      <template #actions>
-        <div class="flex flex-wrap gap-2 print:hidden">
-          <BaseButton
-            variant="secondary"
-            :disabled="!activePeriod"
-            :loading="isExporting('balance-sheet', 'excel')"
-            @click="exportExcel"
-          >
-            <AppIcon icon="lucide:file-spreadsheet" :size="16" class="mr-1" />
-            Excel
-          </BaseButton>
-          <BaseButton
-            variant="secondary"
-            :disabled="!activePeriod"
-            :loading="isExporting('balance-sheet', 'pdf')"
-            @click="exportPdf"
-          >
-            <AppIcon icon="lucide:file-text" :size="16" class="mr-1" />
-            PDF
-          </BaseButton>
-        </div>
-      </template>
-    </PageHeader>
+      :subtitle="subtitle || 'Situación financiera a la fecha de corte'"
+      :help-items="BALANCE_HELP"
+    />
 
-    <p v-if="!activePeriod" class="text-sm text-warning-600 dark:text-orange-400">
-      Configure el periodo activo en Configuración ? Contexto contable.
-    </p>
+    <FinancialReportToolbar
+      :filters="filters"
+      :exporting="exportingFormat"
+      :can-export="Boolean(data)"
+      @export="onExport"
+    />
+
+    <BaseAlert v-if="filters.missingPeriod.value" type="warning">
+      El periodo elegido no existe en el calendario contable de la empresa. Créelo en Periodos o elija otro mes.
+    </BaseAlert>
 
     <LoadingState v-if="isLoading" />
 
-    <div v-else-if="isError" class="text-center py-8">
-      <BaseButton @click="refetch()" variant="link">Reintentar</BaseButton>
-    </div>
+    <BaseAlert v-else-if="isError" type="error" title="No se pudo cargar el balance">
+      {{ getApiErrorMessage(error) }}
+      <BaseButton variant="link" size="sm" @click="refetch()">Reintentar</BaseButton>
+    </BaseAlert>
 
     <template v-else-if="data">
-      <div
-        v-if="!data.isBalanced"
-        class="rounded-lg border px-4 py-3 text-sm border-warning-500 text-warning-600 dark:text-orange-400"
-      >
-        El balance no cuadra: diferencia {{ formatPen(data.difference) }}.
+      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" :class="{ 'opacity-60': isFetching }">
+        <StatsCard compact title="Total activo" help="Todo lo que la empresa posee o le deben a la fecha de corte." :value="formatPen(data.assets.total)">
+          <template #icon><AppIcon icon="lucide:wallet" :size="20" /></template>
+        </StatsCard>
+        <StatsCard compact title="Total pasivo" help="Deudas con terceros: proveedores, tributos, personal y préstamos." :value="formatPen(data.liabilities.total)">
+          <template #icon><AppIcon icon="lucide:receipt" :size="20" /></template>
+        </StatsCard>
+        <StatsCard
+          compact
+          title="Patrimonio"
+          help="Capital, reservas, resultados acumulados de años anteriores y el resultado del ejercicio."
+          :value="formatPen(data.equity.total)"
+          :subtitle="`resultado del ejercicio ${formatPen(data.netIncomePeriod)}`"
+        >
+          <template #icon><AppIcon icon="lucide:landmark" :size="20" /></template>
+        </StatsCard>
+        <StatsCard
+          compact
+          title="Cuadre"
+          :help="balanceHelp"
+          :value="data.isBalanced ? 'Cuadra' : formatPen(data.difference)"
+          :subtitle="data.isBalanced ? 'activo = pasivo + patrimonio' : 'diferencia'"
+        >
+          <template #icon>
+            <AppIcon
+              :icon="data.isBalanced ? 'lucide:circle-check' : 'lucide:triangle-alert'"
+              :size="20"
+              :class="data.isBalanced ? 'text-success-600!' : 'text-warning-600!'"
+            />
+          </template>
+        </StatsCard>
       </div>
 
-      <FinancialStatementSection
-        title="Activo"
-        :lines="data.assets.lines"
-        :total="data.assets.total"
-        :show-prior="showPrior"
-      />
-      <FinancialStatementSection
-        title="Pasivo"
-        :lines="data.liabilities.lines"
-        :total="data.liabilities.total"
-        :show-prior="showPrior"
-      />
-      <FinancialStatementSection
-        title="Patrimonio"
-        :lines="data.equity.lines"
-        :total="data.equity.total"
-        :show-prior="showPrior"
-      />
+      <BaseAlert v-if="!data.isBalanced" type="warning" title="El balance no cuadra">
+        Activo − (pasivo + patrimonio) = {{ formatPen(data.difference) }}. Revise los asientos del periodo y el
+        tipo de las cuentas de balance en el plan de cuentas.
+      </BaseAlert>
+      <BaseAlert v-if="hasUnclosedPriorYears" type="info">
+        Hay resultados de ejercicios anteriores por {{ formatPen(data.priorYearsResult) }} que aún no se trasladaron
+        con el cierre anual: se muestran en el patrimonio para que el balance cuadre.
+      </BaseAlert>
 
-      <div
-        class="rounded-xl border p-4 flex flex-col sm:flex-row sm:justify-between gap-2 border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800"
-      >
-        <div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">Resultado del periodo</p>
-          <p class="text-lg font-semibold font-mono">{{ formatPen(data.netIncomePeriod) }}</p>
-        </div>
-        <div class="text-right">
-          <p class="text-xs text-gray-500 dark:text-gray-400">Pasivo + patrimonio</p>
-          <p class="text-lg font-semibold font-mono">{{ formatPen(data.totalLiabilitiesAndEquity) }}</p>
-        </div>
+      <div class="grid gap-5 xl:grid-cols-2" :class="{ 'opacity-60': isFetching }">
+        <StatementTable
+          title="Activo"
+          help="Bienes y derechos de la empresa, separados en corriente (se realizan en 12 meses) y no corriente."
+          :rows="assetRows"
+          :show-prior="showPrior"
+          :current-label="currentLabel"
+          :prior-label="priorLabel"
+          concept-label="Cuenta"
+        />
+        <StatementTable
+          title="Pasivo y patrimonio"
+          help="Obligaciones con terceros (pasivo) y recursos propios (patrimonio), incluido el resultado del ejercicio."
+          :rows="liabilityEquityRows"
+          :show-prior="showPrior"
+          :current-label="currentLabel"
+          :prior-label="priorLabel"
+          concept-label="Cuenta"
+        />
       </div>
     </template>
   </div>
 </template>
-
-<style scoped>
-@media print {
-  .financial-report-print {
-    max-width: none;
-    padding: 0;
-  }
-}
-</style>

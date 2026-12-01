@@ -1,379 +1,390 @@
 <script setup lang="ts">
-import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
-import FormSectionCard from '@shared/presentation/components/forms/FormSectionCard.vue'
-import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
-import DataTable from '@shared/presentation/components/ui/DataTable.vue'
 import { computed, ref, watch } from 'vue'
-import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
+import ActionsDropdown, { type ActionItem } from '@shared/presentation/components/ui/ActionsDropdown.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
 import Badge from '@shared/presentation/components/ui/Badge.vue'
-import FormCheckbox from '@shared/presentation/components/forms/FormCheckbox.vue'
+import BaseAlert from '@shared/presentation/components/ui/BaseAlert.vue'
+import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
+import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
+import BaseTabs from '@shared/presentation/components/ui/BaseTabs.vue'
+import DataTable, { type DataTableColumn } from '@shared/presentation/components/ui/DataTable.vue'
+import HelpTooltip from '@shared/presentation/components/ui/HelpTooltip.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
+import FormCheckbox from '@shared/presentation/components/forms/FormCheckbox.vue'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { formatDateTime } from '@shared/utils/formatters'
+import { formatMoney } from '@shared/utils/money'
 import { useContabilidadActivePeriod } from '../../../../presentation/composables/useContabilidadActivePeriod'
+import { useContabilidadActiveLegalEntity } from '../../../../presentation/composables/useContabilidadActiveLegalEntity'
+import { formatPeriodName } from '../../../tributos/domain/taxes.rules'
+import { countLabel, isReplacedBySire, pleFileName, pleFormatLabel } from '../../domain/ple.rules'
 import {
+  PLE_BRACKET_LABELS,
+  PLE_EXPORT_STATUS_LABELS,
+  type ContabilidadPleExportLogDTO,
+  type ContabilidadPleGenerateResultDTO,
+  type ContabilidadPleValidationIssueDTO,
+} from '../../domain/ple.types'
+import {
+  useContabilidadDownloadPleBook,
   useContabilidadDownloadPleZip,
   useContabilidadGeneratePle,
   useContabilidadPleBooks,
   useContabilidadPleExportLogs,
   useContabilidadPleMandatoryProfile,
 } from '../composables/useContabilidadPle'
-import {
-  PLE_EXPORT_STATUS_LABELS,
-  type ContabilidadPleGenerateResultDTO,
-  type ContabilidadPleValidationIssueDTO,
-} from '../../domain/ple.types'
-import { downloadTextFile } from '@shared/infrastructure/browser/download-file'
-const { activePeriod } = useContabilidadActivePeriod()
-const periodId = computed(() => activePeriod.value?.id)
+import ContabilidadSirePanel from '../components/ContabilidadSirePanel.vue'
 
-const { data: booksData } = useContabilidadPleBooks()
-const { data: mandatoryProfile } = useContabilidadPleMandatoryProfile()
+const route = useRoute()
+const router = useRouter()
+const { canWrite, filterActions } = useApplicationAccess('contabilidad')
+const { activePeriod } = useContabilidadActivePeriod()
+const { activeLegalEntityId, entities } = useContabilidadActiveLegalEntity()
+const periodId = computed(() => activePeriod.value?.id)
+const periodName = computed(() =>
+  activePeriod.value ? formatPeriodName(activePeriod.value.year, activePeriod.value.month) : '—',
+)
+const ruc = computed(() => entities.value?.find((e) => e.id === activeLegalEntityId.value)?.ruc ?? null)
+
+const tabs = [
+  { id: 'libros', label: 'Libros PLE', icon: 'lucide:book-open' },
+  { id: 'sire', label: 'SIRE ventas y compras', icon: 'lucide:file-check-2' },
+  { id: 'historial', label: 'Historial', icon: 'lucide:history' },
+] as const
+type PleTab = (typeof tabs)[number]['id']
+const activeTab = computed<PleTab>({
+  get() {
+    const tab = route.query.tab
+    return tabs.some((t) => t.id === tab) ? (tab as PleTab) : 'libros'
+  },
+  set(tab) {
+    void router.replace({ query: { ...route.query, tab } })
+  },
+})
+
+const { data: booksData, isLoading: loadingBooks } = useContabilidadPleBooks()
+const { data: profile } = useContabilidadPleMandatoryProfile()
 const { data: exportLogs, isLoading: loadingLogs } = useContabilidadPleExportLogs(periodId)
 
-const books = computed(() => booksData.value?.books ?? [])
-const mandatorySet = computed(() => new Set(mandatoryProfile.value?.mandatoryBookCodes ?? []))
+const sireObligated = computed(() => Boolean(profile.value?.sireObligated))
+const mandatorySet = computed(() => new Set(profile.value?.mandatoryBookCodes ?? []))
+const replacedSet = computed(
+  () =>
+    new Set(
+      (profile.value?.books ?? [])
+        .filter((b) => b.replacedBySire)
+        .map((b) => b.code)
+        .concat(sireObligated.value ? (booksData.value?.books ?? []).map((b) => b.code).filter(isReplacedBySire) : []),
+    ),
+)
 
-const selectedCodes = ref<string[]>([])
-const lastResult = ref<ContabilidadPleGenerateResultDTO | null>(null)
-const profileInitialized = ref(false)
+interface BookRow {
+  code: string
+  name: string
+  description: string
+  mandatory: boolean
+  replaced: boolean
+}
+const bookRows = computed<BookRow[]>(() =>
+  (booksData.value?.books ?? []).map((b) => ({
+    code: b.code,
+    name: b.name,
+    description: b.description,
+    mandatory: mandatorySet.value.has(b.code),
+    replaced: replacedSet.value.has(b.code),
+  })),
+)
 
+const selected = ref<string[]>([])
+const initialized = ref(false)
 watch(
-  mandatoryProfile,
-  (profile) => {
-    if (!profile || profileInitialized.value) return
-    selectedCodes.value = [...profile.mandatoryBookCodes]
-    profileInitialized.value = true
+  [profile, bookRows],
+  () => {
+    if (initialized.value || !profile.value || !bookRows.value.length) return
+    selected.value = bookRows.value.filter((b) => b.mandatory && !b.replaced).map((b) => b.code)
+    initialized.value = true
   },
   { immediate: true },
 )
-
-const { mutate: generate, isPending: generating } = useContabilidadGeneratePle()
-const { mutate: downloadZip, isPending: downloadingZip } = useContabilidadDownloadPleZip()
-
-const lineErrors = computed(() =>
-  (lastResult.value?.errors ?? []).filter((e) => e.lineNumber != null || e.linePreview),
-)
-
-const canDownload = computed(
-  () => Boolean(lastResult.value?.files.length) && !lastResult.value?.blocked,
-)
-
-function isMandatory(code: string) {
-  return mandatorySet.value.has(code)
+function toggle(code: string, value: boolean) {
+  selected.value = value ? [...new Set([...selected.value, code])] : selected.value.filter((c) => c !== code)
 }
-
-function toggleBook(code: string, checked: boolean) {
-  if (checked) {
-    if (!selectedCodes.value.includes(code)) selectedCodes.value.push(code)
-  } else {
-    selectedCodes.value = selectedCodes.value.filter((c) => c !== code)
-  }
-}
-
 function selectMandatory() {
-  if (!mandatoryProfile.value) return
-  selectedCodes.value = [...mandatoryProfile.value.mandatoryBookCodes]
+  selected.value = bookRows.value.filter((b) => b.mandatory && !b.replaced).map((b) => b.code)
 }
 
-function selectAll() {
-  selectedCodes.value = books.value.map((b) => b.code)
+const lastResult = ref<ContabilidadPleGenerateResultDTO | null>(null)
+const generatedFile = (code: string) => lastResult.value?.files.find((f) => f.bookCode === code) ?? null
+function officialName(row: BookRow) {
+  const generated = generatedFile(row.code)
+  if (generated) return generated.fileName
+  if (!ruc.value || !activePeriod.value) return '—'
+  return pleFileName({
+    ruc: ruc.value,
+    year: activePeriod.value.year,
+    month: activePeriod.value.month,
+    bookCode: row.code,
+    hasContent: true,
+  })
 }
 
-function clearSelection() {
-  selectedCodes.value = []
-}
+const generate = useContabilidadGeneratePle()
+const downloadZip = useContabilidadDownloadPleZip()
+const downloadBook = useContabilidadDownloadPleBook()
 
-function runGenerate() {
-  if (!activePeriod.value) return
-  if (!selectedCodes.value.length) {
-    void markapAlert.toast.warning('Seleccione al menos un libro')
-    return
+async function runGenerate() {
+  if (!periodId.value || !selected.value.length) return
+  try {
+    const result = await generate.mutateAsync({ periodId: periodId.value, bookCodes: selected.value })
+    lastResult.value = result
+    if (result.blocked)
+      void markapAlert.toast.error(`Validación con ${countLabel(result.errors.length, 'error crítico', 'errores críticos')}`)
+    else if (result.warnings.length)
+      void markapAlert.toast.warning(`${countLabel(result.files.length, 'libro validado', 'libros validados')} con advertencias`)
+    else void markapAlert.toast.success(countLabel(result.files.length, 'libro validado', 'libros validados'))
+  } catch {
+    void 0
   }
-  generate(
-    { periodId: activePeriod.value.id, bookCodes: selectedCodes.value },
-    {
-      onSuccess: (result) => {
-        lastResult.value = result
-        if (result.blocked) {
-          void markapAlert.toast.error(
-            `PLE bloqueado: ${result.errors.length} error(es) crítico(s)`,
-          )
-        } else if (result.errors.length) {
-          void markapAlert.toast.warning(`PLE generado con ${result.errors.length} error(es)`)
-        } else if (result.warnings.length) {
-          void markapAlert.toast.warning(
-            `PLE generado con ${result.warnings.length} advertencia(s)`,
-          )
-        } else {
-          void markapAlert.toast.success(`${result.files.length} libro(s) generado(s)`)
-        }
-      },
-    },
-  )
 }
-
-function runDownloadZip() {
-  if (!activePeriod.value) return
-  if (!selectedCodes.value.length) {
-    void markapAlert.toast.warning('Seleccione al menos un libro')
-    return
-  }
+function runZip() {
+  if (!periodId.value || !selected.value.length) return
   if (lastResult.value?.blocked) {
-    void markapAlert.toast.error('Corrija los errores críticos antes de descargar el ZIP')
+    void markapAlert.toast.error('Corrija los errores críticos antes de descargar')
     return
   }
-  downloadZip({ periodId: activePeriod.value.id, bookCodes: selectedCodes.value })
+  downloadZip.mutate({ periodId: periodId.value, bookCodes: selected.value })
+}
+function bookActions(row: BookRow): ActionItem[] {
+  if (row.replaced || !periodId.value) return []
+  const id = periodId.value
+  return filterActions([
+    { label: 'Descargar TXT', icon: 'lucide:download', onClick: () => downloadBook.mutate({ periodId: id, bookCode: row.code }) },
+  ])
 }
 
-function downloadSingle(fileName: string, content: string) {
-  if (lastResult.value?.blocked) {
-    void markapAlert.toast.error('Descarga bloqueada por errores de validación')
-    return
-  }
-  downloadTextFile(fileName, content)
+const bookColumns: DataTableColumn[] = [
+  { key: 'select', label: '' },
+  { key: 'book', label: 'Libro', help: 'Formato de la tabla 8 del PLE (p. ej. 5.1 Libro Diario, 6.1 Libro Mayor).' },
+  { key: 'mandatory', label: 'Obligación', help: 'Según su régimen y los ingresos del año anterior expresados en UIT.' },
+  {
+    key: 'file',
+    label: 'Nombre oficial del archivo',
+    help: 'LE + RUC + año + mes + 00 + libro + oportunidad + indicadores (operación, con datos = 1 / vacío = 0, moneda, versión) + .txt. Si el libro no tiene datos se genera con indicador 0.',
+  },
+  { key: 'status', label: 'Validación' },
+  { key: 'actions', label: '', align: 'right' },
+]
+function bookStatus(row: BookRow) {
+  const f = generatedFile(row.code)
+  if (!f) return null
+  const errors = f.issues.filter((i) => i.severity === 'error').length
+  const warnings = f.issues.length - errors
+  return { lines: f.lineCount, errors, warnings }
 }
 
-function formatPeriod(year: number, month: number) {
-  return `${year}-${String(month).padStart(2, '0')}`
-}
-
-function formatLogDate(iso: string) {
-  return formatDateTime(iso)
-}
-
-function statusVariant(status: string): 'success' | 'warning' | 'error' | 'neutral' | 'info' {
+const issues = computed(() => [...(lastResult.value?.errors ?? []), ...(lastResult.value?.warnings ?? [])])
+const issueColumns: DataTableColumn[] = [
+  { key: 'severity', label: 'Tipo' },
+  { key: 'book', label: 'Libro' },
+  { key: 'line', label: 'Línea', align: 'right' },
+  { key: 'message', label: 'Detalle' },
+]
+const logColumns: DataTableColumn[] = [
+  { key: 'createdAt', label: 'Fecha' },
+  { key: 'books', label: 'Libros' },
+  { key: 'files', label: 'Archivos', align: 'right' },
+  { key: 'issues', label: 'Errores / advertencias', align: 'right' },
+  { key: 'status', label: 'Resultado' },
+]
+function logVariant(status: string): 'success' | 'warning' | 'error' | 'neutral' {
   if (status === 'SUCCESS') return 'success'
   if (status === 'WITH_WARNINGS') return 'warning'
   if (status === 'BLOCKED') return 'error'
   return 'neutral'
 }
 
-function issueKey(issue: ContabilidadPleValidationIssueDTO, index: number) {
-  return `${issue.bookCode}-${issue.code}-${issue.lineNumber ?? index}`
-}
+const profileHelp = [
+  { term: 'Hasta 300 UIT', text: 'Registro de Ventas, Registro de Compras y Libro Diario de formato simplificado.' },
+  { term: '300 a 500 UIT', text: 'Además Libro Diario y Libro Mayor.' },
+  { term: '500 a 1,700 UIT', text: 'Además Libro de Inventarios y Balances.' },
+  { term: 'Más de 1,700 UIT', text: 'Contabilidad completa. Inventario permanente valorizado si supera 1,500 UIT.' },
+  { term: 'Régimen Especial', text: 'Solo Registro de Ventas y Registro de Compras.' },
+  { term: 'Ingresos', text: 'Se usan los ingresos brutos del año anterior divididos entre la UIT vigente (Configuración › Empresa).' },
+]
+const pageHelp = [
+  { term: 'PLE', text: 'Programa de Libros Electrónicos de SUNAT: libros en TXT separados por «|» que se validan en el PLE 5.2.' },
+  { term: 'SIRE', text: 'Sistema que reemplaza al PLE para los registros de ventas y compras de los obligados.' },
+]
 </script>
 
 <template>
   <div class="w-full space-y-6">
-    <PageHeader
-      icon="lucide:file-archive"
-      title="Generación PLE"
-      subtitle="Libros electrónicos formato pipe (SUNAT). Validación local ampliada antes de exportar."
-    >
-      <template #actions>
-        <BaseButton
-          variant="secondary"
-          :disabled="!activePeriod || !selectedCodes.length"
-          :loading="downloadingZip"
-          @click="runDownloadZip"
-        >
-          <AppIcon icon="lucide:file-archive" :size="16" class="mr-1" />
-          Descargar ZIP
-        </BaseButton>
-        <BaseButton
-          variant="primary"
-          :disabled="!activePeriod || !selectedCodes.length"
-          :loading="generating"
-          @click="runGenerate"
-        >
-          <AppIcon icon="lucide:play" :size="16" class="mr-1" />
-          Validar y generar
-        </BaseButton>
+    <PageHeader title="Libros electrónicos" :subtitle="`${periodName} · PLE y SIRE`" :help-items="pageHelp">
+      <template v-if="activeTab === 'libros'" #actions>
+        <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <BaseButton variant="outline" icon="lucide:file-archive" :disabled="!activePeriod || !selected.length" :loading="downloadZip.isPending.value" @click="runZip">
+            Descargar ZIP
+          </BaseButton>
+          <BaseButton v-if="canWrite" variant="primary" icon="lucide:shield-check" :disabled="!activePeriod || !selected.length" :loading="generate.isPending.value" loading-text="Validando..." @click="runGenerate">
+            Validar seleccionados
+          </BaseButton>
+        </div>
       </template>
     </PageHeader>
 
-    <p v-if="!activePeriod" class="text-sm text-warning-600 dark:text-orange-400">
-      Configure el periodo activo en Configuracin ? Contexto contable.
-    </p>
+    <BaseAlert v-if="!activePeriod" type="warning">Seleccione un periodo contable en la barra de contexto.</BaseAlert>
 
-    <BaseCard v-if="mandatoryProfile" padding="sm" class="block">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div>
-          <h3 class="font-semibold text-sm text-gray-800 dark:text-white/90">
-            Checklist régimen tributario
-          </h3>
-          <p class="text-xs mt-0.5 text-gray-400 dark:text-gray-500">
-            {{ mandatoryProfile.taxRegimeLabel }} — libros obligatorios marcados con etiqueta «Obligatorio».
-          </p>
-        </div>
-        <BaseButton variant="secondary" size="sm" @click="selectMandatory">
-          Seleccionar obligatorios
-        </BaseButton>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <Badge
-          v-for="book in mandatoryProfile.books.filter((b) => b.mandatory)"
-          :key="book.code"
-          :variant="selectedCodes.includes(book.code) ? 'primary' : 'neutral'"
+    <BaseTabs v-model="activeTab" :tabs="tabs" />
+
+    <template v-if="activeTab === 'libros'">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatsCard compact title="Régimen" :value="profile?.taxRegimeLabel ?? '—'" :loading="!profile" help="Régimen de renta configurado: define qué libros son obligatorios.">
+          <template #icon><AppIcon icon="lucide:scale" :size="20" /></template>
+        </StatsCard>
+        <StatsCard
+          compact
+          title="Ingresos año anterior"
+          :value="profile?.incomeInUit ? `${Number(profile.incomeInUit).toLocaleString('es-PE')} UIT` : 'Sin dato'"
+          :subtitle="profile?.previousYearIncome ? formatMoney(Number(profile.previousYearIncome), 'PEN') : 'Configure los ingresos'"
+          :loading="!profile"
+          help="Ingresos brutos del año anterior ÷ UIT vigente. Sin dato se aplica el tramo mínimo."
         >
-          <AppIcon :icon="selectedCodes.includes(book.code) ? 'lucide:check-circle' : 'lucide:circle'" />
-          {{ book.name }}
-        </Badge>
-      </div>
-    </BaseCard>
-
-    <div class="flex flex-wrap gap-2">
-      <BaseButton variant="secondary" size="sm" @click="selectAll">Seleccionar todos</BaseButton>
-      <BaseButton variant="secondary" size="sm" @click="clearSelection">Limpiar</BaseButton>
-    </div>
-
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <label
-        v-for="book in books"
-        :key="book.code"
-        class="flex items-start gap-3 p-4 rounded-2xl border cursor-pointer border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-dark"
-      >
-        <FormCheckbox
-          :model-value="selectedCodes.includes(book.code)"
-          @update:model-value="(v: boolean) => toggleBook(book.code, v)"
-        />
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-medium text-sm">{{ book.name }}</span>
-            <Badge v-if="isMandatory(book.code)" variant="info">Obligatorio</Badge>
-          </div>
-          <div class="text-xs font-mono mt-0.5 text-gray-400 dark:text-gray-500">
-            {{ book.code }} · Estructura {{ book.sunatStructure }}
-          </div>
-          <div class="text-xs mt-1 text-gray-500 dark:text-gray-400">{{ book.description }}</div>
-        </div>
-      </label>
-    </div>
-
-    <template v-if="lastResult">
-      <FormSectionCard
-        v-if="lastResult.blocked"
-        title="Exportación bloqueada"
-        subtitle="Corrija los errores críticos antes de descargar archivos o el ZIP del periodo."
-        dense
-      >
-
-      </FormSectionCard>
-
-      <BaseCard v-if="lineErrors.length" padding="none" class="block overflow-hidden border-error-500">
-        <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
-          <h3 class="font-semibold text-sm text-error-500 dark:text-error-400">
-            Vista previa de líneas con error
-          </h3>
-        </div>
-        <DataTable
-          :columns="[
-            { key: 'c0', label: 'Línea' },
-            { key: 'c1', label: 'Libro' },
-            { key: 'c2', label: 'Mensaje' },
-            { key: 'c3', label: 'Contenido' },
-          ]"
-          :data="lineErrors"
+          <template #icon><AppIcon icon="lucide:trending-up" :size="20" /></template>
+        </StatsCard>
+        <StatsCard compact title="Tramo" :value="profile?.bracket ? (PLE_BRACKET_LABELS[profile.bracket] ?? 'Sin tramo') : '—'" :loading="!profile" help="Tramo de ingresos que define los libros obligatorios.">
+          <template #icon><AppIcon icon="lucide:layers" :size="20" /></template>
+        </StatsCard>
+        <StatsCard
+          compact
+          title="SIRE"
+          :value="sireObligated ? 'Obligado' : 'No obligado'"
+          :loading="!profile"
+          help="Obligados a SIRE llevan ventas y compras en SIRE; los formatos 14.1 y 8.1 del PLE no se usan."
         >
-          <template #row="{ row: err }">
-              <td class="py-2 px-4 font-mono text-xs">{{ err.lineNumber ?? '—' }}</td>
-              <td class="py-2 px-4 font-mono text-xs">{{ err.bookCode }}</td>
-              <td class="py-2 px-4">{{ err.message }}</td>
-              <td class="py-2 px-4 font-mono text-xs truncate max-w-md hidden lg:table-cell" :title="err.linePreview">
-                {{ err.linePreview ?? '—' }}
-              </td>
+          <template #icon><AppIcon icon="lucide:file-check-2" :size="20" /></template>
+        </StatsCard>
+      </div>
+
+      <BaseCard v-if="profile" class="block">
+        <div class="mb-2 flex items-center gap-1.5">
+          <h3 class="text-sm font-semibold text-gray-800 dark:text-white/90">Libros obligatorios</h3>
+          <HelpTooltip :items="profileHelp" width="w-96" />
+        </div>
+        <p class="text-sm text-gray-600 dark:text-gray-300">
+          {{ countLabel(profile.mandatoryBookCodes.length, 'libro obligatorio', 'libros obligatorios') }} para {{ profile.taxRegimeLabel }}
+          <template v-if="profile.uit"> · UIT {{ formatMoney(Number(profile.uit), 'PEN') }}</template>.
+        </p>
+        <ul v-if="profile.notes?.length" class="mt-2 list-inside list-disc space-y-1 text-xs text-gray-500 dark:text-gray-400">
+          <li v-for="(note, i) in profile.notes" :key="i">{{ note }}</li>
+        </ul>
+      </BaseCard>
+
+      <BaseAlert v-if="sireObligated" type="info" title="Ventas y compras se llevan en SIRE">
+        La empresa está obligada al SIRE: los formatos 14.1 (Registro de Ventas) y 8.1 (Registro de Compras) del PLE
+        están deshabilitados. Use la pestaña «SIRE ventas y compras».
+      </BaseAlert>
+
+      <BaseCard padding="none" class="block overflow-hidden">
+        <DataTable :columns="bookColumns" :data="bookRows" :loading="loadingBooks" row-key="code" empty-text="Sin libros disponibles.">
+          <template #toolbar>
+            <div class="flex w-full flex-wrap items-center justify-between gap-2">
+              <span class="text-sm text-gray-500 dark:text-gray-400">{{ countLabel(selected.length, 'seleccionado', 'seleccionados') }}</span>
+              <BaseButton variant="outline" size="sm" icon="lucide:list-checks" @click="selectMandatory">Solo obligatorios</BaseButton>
+            </div>
+          </template>
+          <template #row="{ row }">
+            <td class="px-4 py-3">
+              <FormCheckbox
+                :model-value="selected.includes((row as BookRow).code)"
+                :disabled="(row as BookRow).replaced"
+                @update:model-value="toggle((row as BookRow).code, $event)"
+              />
+            </td>
+            <td class="px-4 py-3 text-sm whitespace-normal" :class="(row as BookRow).replaced ? 'opacity-60' : ''">
+              <span class="font-medium text-gray-800 dark:text-white/90">{{ pleFormatLabel((row as BookRow).code) }} · {{ (row as BookRow).name }}</span>
+              <span class="block text-xs text-gray-400">{{ (row as BookRow).description }}</span>
+            </td>
+            <td class="px-4 py-3">
+              <Badge v-if="(row as BookRow).replaced" variant="neutral">En SIRE</Badge>
+              <Badge v-else :variant="(row as BookRow).mandatory ? 'primary' : 'neutral'">
+                {{ (row as BookRow).mandatory ? 'Obligatorio' : 'Opcional' }}
+              </Badge>
+            </td>
+            <td class="px-4 py-3 font-mono text-xs break-all whitespace-normal">
+              {{ (row as BookRow).replaced ? 'No aplica (SIRE)' : officialName(row as BookRow) }}
+            </td>
+            <td class="px-4 py-3 text-sm">
+              <template v-if="bookStatus(row as BookRow)">
+                <Badge :variant="bookStatus(row as BookRow)!.errors ? 'error' : bookStatus(row as BookRow)!.warnings ? 'warning' : 'success'">
+                  {{ bookStatus(row as BookRow)!.errors ? countLabel(bookStatus(row as BookRow)!.errors, 'error', 'errores') : bookStatus(row as BookRow)!.warnings ? 'Con advertencias' : 'Correcto' }}
+                </Badge>
+                <span class="ml-1 text-xs text-gray-400">{{ countLabel(bookStatus(row as BookRow)!.lines, 'línea', 'líneas') }}</span>
+              </template>
+              <span v-else class="text-xs text-gray-400">Sin validar</span>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <ActionsDropdown v-if="bookActions(row as BookRow).length" :items="bookActions(row as BookRow)" />
+            </td>
           </template>
         </DataTable>
       </BaseCard>
 
-      <FormSectionCard
-        v-if="lastResult.errors.length && !lineErrors.length"
-        title="Errores de validación"
-        dense
-      >
-        <ul class="text-sm space-y-1">
-          <li v-for="(err, i) in lastResult.errors" :key="issueKey(err, i)">
-            <Badge variant="error" class="mr-2">{{ err.bookCode }}</Badge>
-            {{ err.message }}
-          </li>
-        </ul>
-      </FormSectionCard>
-
-      <FormSectionCard
-        v-if="lastResult.warnings.length"
-        title="Advertencias"
-        dense
-      >
-        <ul class="text-sm space-y-1">
-          <li v-for="(w, i) in lastResult.warnings" :key="issueKey(w, i)">
-            <Badge variant="warning" class="mr-2">{{ w.bookCode }}</Badge>
-            {{ w.message }}
-          </li>
-        </ul>
-      </FormSectionCard>
-
-      <BaseCard padding="none" class="block overflow-hidden">
-        <DataTable
-          :columns="[
-            { key: 'c0', label: 'Libro' },
-            { key: 'c1', label: 'Archivo' },
-            { key: 'c2', label: 'Líneas', align: 'right' },
-            { key: 'c3', label: '' },
-          ]"
-          :data="lastResult.files"
-          row-key="bookCode"
-        >
-          <template #row="{ row: file }">
-              <td class="py-2.5 px-4">{{ file.bookName }}</td>
-              <td class="py-2.5 px-4 font-mono text-xs">{{ file.fileName }}</td>
-              <td class="py-2.5 px-4 text-right">{{ file.lineCount }}</td>
-              <td class="py-2.5 px-4 text-right">
-                <BaseButton
-                  variant="secondary"
-                  size="sm"
-                  :disabled="!canDownload"
-                  @click="downloadSingle(file.fileName, file.content)"
-                >
-                  Descargar
-                </BaseButton>
-              </td>
+      <BaseCard v-if="issues.length" padding="none" class="block overflow-hidden">
+        <div class="border-b border-gray-200 px-4 py-3 dark:border-gray-800">
+          <h3 class="text-sm font-semibold text-gray-800 dark:text-white/90">Observaciones de la validación</h3>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Los errores impiden descargar; las advertencias no.</p>
+        </div>
+        <DataTable :columns="issueColumns" :data="issues" row-key="message" empty-text="Sin observaciones.">
+          <template #row="{ row }">
+            <td class="px-4 py-3">
+              <Badge :variant="(row as ContabilidadPleValidationIssueDTO).severity === 'error' ? 'error' : 'warning'">
+                {{ (row as ContabilidadPleValidationIssueDTO).severity === 'error' ? 'Error' : 'Advertencia' }}
+              </Badge>
+            </td>
+            <td class="px-4 py-3 text-sm">{{ pleFormatLabel((row as ContabilidadPleValidationIssueDTO).bookCode) }}</td>
+            <td class="px-4 py-3 text-right font-mono text-sm">{{ (row as ContabilidadPleValidationIssueDTO).lineNumber ?? '—' }}</td>
+            <td class="px-4 py-3 text-sm whitespace-normal">
+              {{ (row as ContabilidadPleValidationIssueDTO).message }}
+              <span v-if="(row as ContabilidadPleValidationIssueDTO).linePreview" class="block font-mono text-xs break-all text-gray-400">
+                {{ (row as ContabilidadPleValidationIssueDTO).linePreview }}
+              </span>
+            </td>
           </template>
         </DataTable>
       </BaseCard>
     </template>
 
-    <BaseCard padding="none" class="block overflow-hidden">
-      <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
-        <h3 class="font-semibold text-sm text-gray-800 dark:text-white/90">
-          Historial de exportaciones
-        </h3>
-      </div>
+    <template v-else-if="activeTab === 'sire'">
+      <BaseAlert v-if="profile && !sireObligated" type="info">
+        Según la configuración, la empresa no está obligada al SIRE: puede seguir usando los formatos 14.1 y 8.1 del PLE.
+        Si ya lleva SIRE, márquelo en Configuración.
+      </BaseAlert>
+      <ContabilidadSirePanel
+        v-if="activePeriod"
+        :period-id="activePeriod.id"
+        :year="activePeriod.year"
+        :month="activePeriod.month"
+        :ruc="ruc"
+      />
+    </template>
 
-      <LoadingState v-if="loadingLogs" class="py-10" />
-
-      <div
-        v-else-if="!exportLogs?.length"
-        class="p-8 text-center text-sm text-gray-400 dark:text-gray-500"
-      >
-        Sin exportaciones registradas para este periodo.
-      </div>
-
-      <DataTable
-        :columns="[
-          { key: 'c0', label: 'Fecha' },
-          { key: 'c1', label: 'Periodo' },
-          { key: 'c2', label: 'Libros' },
-          { key: 'c3', label: 'Archivos', align: 'right' },
-          { key: 'c4', label: 'Errores', align: 'right' },
-          { key: 'c5', label: 'Estado' },
-        ]"
-        :data="exportLogs ?? []"
-      >
-        <template #row="{ row: log }">
-            <td class="py-2 px-4 whitespace-nowrap text-xs">{{ formatLogDate(log.createdAt) }}</td>
-            <td class="py-2 px-4 font-mono text-xs">{{ formatPeriod(log.year, log.month) }}</td>
-            <td class="py-2 px-4 text-xs hidden md:table-cell">
-              {{ log.bookCodes.join(', ') }}
-            </td>
-            <td class="py-2 px-4 text-right">{{ log.fileCount }}</td>
-            <td class="py-2 px-4 text-right">{{ log.errorCount }}</td>
-            <td class="py-2 px-4">
-              <Badge :variant="statusVariant(log.status)">
-                {{ PLE_EXPORT_STATUS_LABELS[log.status] ?? log.status }}
-              </Badge>
-            </td>
+    <BaseCard v-else padding="none" class="block overflow-hidden">
+      <DataTable :columns="logColumns" :data="exportLogs ?? []" :loading="loadingLogs" row-key="id" :empty-text="`Sin exportaciones en ${periodName}.`">
+        <template #row="{ row }">
+          <td class="px-4 py-3 text-sm whitespace-nowrap">{{ formatDateTime((row as ContabilidadPleExportLogDTO).createdAt) }}</td>
+          <td class="px-4 py-3 text-sm">{{ (row as ContabilidadPleExportLogDTO).bookCodes.map(pleFormatLabel).join(', ') }}</td>
+          <td class="px-4 py-3 text-right text-sm">{{ (row as ContabilidadPleExportLogDTO).fileCount }}</td>
+          <td class="px-4 py-3 text-right text-sm">
+            {{ (row as ContabilidadPleExportLogDTO).errorCount }} / {{ (row as ContabilidadPleExportLogDTO).warningCount }}
+          </td>
+          <td class="px-4 py-3">
+            <Badge :variant="logVariant((row as ContabilidadPleExportLogDTO).status)">
+              {{ PLE_EXPORT_STATUS_LABELS[(row as ContabilidadPleExportLogDTO).status] ?? 'Generado' }}
+            </Badge>
+          </td>
         </template>
       </DataTable>
     </BaseCard>

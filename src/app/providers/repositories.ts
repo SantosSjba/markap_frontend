@@ -84,6 +84,8 @@ import { contabilidadExchangeRatesRepositoryKey as contabilidadTiposCambioKey } 
 import { contabilidadExchangeRatesApiRepository as contabilidadTiposCambioAdapter } from '@modules/contabilidad/features/tipos-cambio/infrastructure/repositories/contabilidad-exchange-rates.api.repository'
 import { contabilidadTaxesRepositoryKey as contabilidadTributosKey } from '@modules/contabilidad/features/tributos/application/ports/contabilidad-taxes.port'
 import { contabilidadTaxesApiRepository as contabilidadTributosAdapter } from '@modules/contabilidad/features/tributos/infrastructure/repositories/contabilidad-taxes.api.repository'
+import { contabilidadDocumentsRepositoryKey as contabilidadDocumentsKey } from '@modules/contabilidad/application/ports/contabilidad-documents.port'
+import { contabilidadDocumentsApiRepository as contabilidadDocumentsAdapter } from '@modules/contabilidad/infrastructure/repositories/contabilidad-documents.api.repository'
 import { contabilidadSalesRepositoryKey as contabilidadVentasContablesKey } from '@modules/contabilidad/features/ventas-contables/application/ports/contabilidad-sales.port'
 import { contabilidadSalesApiRepository as contabilidadVentasContablesAdapter } from '@modules/contabilidad/features/ventas-contables/infrastructure/repositories/contabilidad-sales.api.repository'
 import { interiorCalendarRepositoryKey as interiorismoCalendarioKey } from '@modules/interiorismo/features/calendario/application/ports/calendar.port'
@@ -209,6 +211,7 @@ export function installRepositories(app: App): void {
   provideService(app, contabilidadTiposCambioKey, contabilidadTiposCambioAdapter)
   provideService(app, contabilidadTributosKey, contabilidadTributosAdapter)
   provideService(app, contabilidadVentasContablesKey, contabilidadVentasContablesAdapter)
+  provideService(app, contabilidadDocumentsKey, contabilidadDocumentsAdapter)
   provideService(app, interiorismoCalendarioKey, interiorismoCalendarioAdapter)
   provideService(app, interiorismoClientesKey, interiorismoClientesAdapter)
   provideService(app, interiorismoConfiguracionKey, interiorismoConfiguracionAdapter)

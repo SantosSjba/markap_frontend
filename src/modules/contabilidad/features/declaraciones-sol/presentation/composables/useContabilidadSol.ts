@@ -7,6 +7,11 @@ import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
 import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
 import { activeLegalEntityIdRef } from '../../../../config/api-scope'
 import type { UpsertSolCredentialsBody } from '../../domain/sol.types'
+import { isSecretsKeyMissing } from '../../domain/sol.rules'
+
+/** Mensaje cuando el servidor no puede cifrar secretos (422). */
+export const SECRETS_KEY_MISSING_MESSAGE =
+  'El servidor no tiene configurada la clave de cifrado (CONTABILIDAD_SECRETS_KEY), así que no puede guardar claves ni tokens. Pida al administrador del sistema que la configure y vuelva a intentarlo.'
 export const contabilidadSolKeys = {
   root: ['contabilidad-sol'] as const,
   credentials: () =>
@@ -31,9 +36,13 @@ export function useContabilidadSaveSolCredentials() {
     mutationFn: (body: UpsertSolCredentialsBody) => solRepository.saveCredentials(body),
     onSuccess: async () => {
       await invalidateModuleQueries(qc, 'contabilidad')
-      void markapAlert.toast.success('Credenciales SOL guardadas')
+      void markapAlert.toast.success('Credenciales SOL guardadas (clave cifrada)')
     },
-    onError: (e) => void markapAlert.toast.error('No se pudo guardar', getApiErrorMessage(e)),
+    onError: (e) =>
+      void markapAlert.toast.error(
+        'No se pudo guardar',
+        isSecretsKeyMissing(e) ? SECRETS_KEY_MISSING_MESSAGE : getApiErrorMessage(e),
+      ),
   })
 }
 
@@ -67,9 +76,9 @@ export function useContabilidadSubmitPdt621() {
       solRepository.submitPdt621(logId, periodId),
     onSuccess: async () => {
       await invalidateModuleQueries(qc, 'contabilidad')
-      void markapAlert.toast.success('Declaración enviada (sandbox)')
+      void markapAlert.toast.info('Envío simulado registrado: no se presentó nada a SUNAT')
     },
-    onError: (e) => void markapAlert.toast.error('Envío fallido', getApiErrorMessage(e)),
+    onError: (e) => void markapAlert.toast.error('No se pudo simular el envío', getApiErrorMessage(e)),
   })
 }
 

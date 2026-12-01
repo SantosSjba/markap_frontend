@@ -1,178 +1,238 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useApplicationAccess } from '@modules/applications/presentation/composables/useApplicationAccess'
-const { canWrite } = useApplicationAccess('contabilidad')
-
 import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
-import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@shared/presentation/ui/table'
-import { ref } from 'vue'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
+import DataTable, { type DataTableColumn } from '@shared/presentation/components/ui/DataTable.vue'
+import ActionsDropdown, { type ActionItem } from '@shared/presentation/components/ui/ActionsDropdown.vue'
+import BasePagination from '@shared/presentation/components/ui/BasePagination.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
-import BaseModal from '@shared/presentation/components/ui/BaseModal.vue'
-import FormInput from '@shared/presentation/components/forms/FormInput.vue'
-import FormCheckbox from '@shared/presentation/components/forms/FormCheckbox.vue'
+import Badge from '@shared/presentation/components/ui/Badge.vue'
+import HelpTooltip from '@shared/presentation/components/ui/HelpTooltip.vue'
+import ExcelIcon from '@shared/presentation/components/ui/ExcelIcon.vue'
+import FormSelect from '@shared/presentation/components/forms/FormSelect.vue'
 import SearchInput from '@shared/presentation/components/forms/SearchInput.vue'
 import { markapAlert } from '@shared/presentation/composables/useMarkapAlert'
-import { useDebouncedRef } from '@shared/presentation/composables/useDebouncedRef'
+import { useExcelExport } from '@shared/presentation/composables/useExcelExport'
+import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
+import { toCalendarDateString } from '@shared/utils/formatters'
 import {
   useContabilidadCostCentersList,
-  useContabilidadCreateCostCenter,
-  useContabilidadUpdateCostCenter,
+  useContabilidadCreateDefaultCostCenters,
   useContabilidadDeactivateCostCenter,
+  useContabilidadUpdateCostCenter,
 } from '../composables/useContabilidadCostCenters'
 import type { ContabilidadCostCenterDTO } from '../../domain/cost-center.types'
+import { CENTROS_COSTO_COLUMN_HELP, CENTROS_COSTO_HELP, CENTROS_COSTO_KPI_HELP } from '../labels'
+import ContabilidadCentroCostoFormModal from '../components/ContabilidadCentroCostoFormModal.vue'
+
+const { canWrite, filterActions } = useApplicationAccess('contabilidad')
+
+const allSearch = ref('')
+const { data, isLoading, isError, error, refetch } = useContabilidadCostCentersList(allSearch)
+const centers = computed(() => data.value ?? [])
+const byId = computed(() => new Map(centers.value.map((c) => [c.id, c])))
+
+type Row = ContabilidadCostCenterDTO & { depth: number; parentLabel: string }
+
+/** Orden jerárquico: cada padre seguido de sus hijos. */
+const ordered = computed<Row[]>(() => {
+  const children = new Map<string | null, ContabilidadCostCenterDTO[]>()
+  for (const c of centers.value) {
+    const key = c.parentId && byId.value.has(c.parentId) ? c.parentId : null
+    children.set(key, [...(children.get(key) ?? []), c])
+  }
+  const out: Row[] = []
+  const walk = (parentId: string | null, depth: number) => {
+    for (const c of (children.get(parentId) ?? []).sort((a, b) => a.code.localeCompare(b.code))) {
+      const parent = c.parentId ? byId.value.get(c.parentId) : undefined
+      out.push({ ...c, depth, parentLabel: parent ? `${parent.code} — ${parent.name}` : '—' })
+      walk(c.id, depth + 1)
+    }
+  }
+  walk(null, 0)
+  return out
+})
+
 const searchInput = ref('')
-const debouncedSearch = useDebouncedRef(searchInput)
+const filterStatus = ref<'ACTIVE' | 'INACTIVE' | ''>('ACTIVE')
+const statusOptions = [
+  { value: 'ACTIVE', label: 'Activos' },
+  { value: 'INACTIVE', label: 'Inactivos' },
+  { value: '', label: 'Todos' },
+]
+const filtered = computed(() => {
+  const q = searchInput.value.trim().toLowerCase()
+  return ordered.value.filter((c) => {
+    if (filterStatus.value === 'ACTIVE' && !c.isActive) return false
+    if (filterStatus.value === 'INACTIVE' && c.isActive) return false
+    return !q || `${c.code} ${c.name}`.toLowerCase().includes(q)
+  })
+})
+const searching = computed(() => Boolean(searchInput.value.trim()))
 
-const { data: rows, isLoading, isError, refetch } = useContabilidadCostCentersList(debouncedSearch)
-const { mutate: createCenter, isPending: creating } = useContabilidadCreateCostCenter()
-const { mutate: updateCenter, isPending: updating } = useContabilidadUpdateCostCenter()
-const { mutate: deactivateCenter, isPending: deactivating } = useContabilidadDeactivateCostCenter()
+const page = ref(1)
+const pageSize = ref(20)
+watch([searchInput, filterStatus], () => (page.value = 1))
+const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize.value)))
+const pagedRows = computed(() => filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
 
-const modalOpen = ref(false)
+const stats = computed(() => ({
+  total: centers.value.length,
+  active: centers.value.filter((c) => c.isActive).length,
+  roots: centers.value.filter((c) => !c.parentId).length,
+  inactive: centers.value.filter((c) => !c.isActive).length,
+}))
+
+const columns: DataTableColumn[] = [
+  { key: 'center', label: 'Centro de costo', help: CENTROS_COSTO_COLUMN_HELP.center, card: 'title' },
+  { key: 'parent', label: 'Depende de', help: CENTROS_COSTO_COLUMN_HELP.parent },
+  { key: 'status', label: 'Estado', help: CENTROS_COSTO_COLUMN_HELP.status },
+  { key: 'actions', label: '', align: 'right', card: 'actions' },
+]
+
+const formOpen = ref(false)
 const editing = ref<ContabilidadCostCenterDTO | null>(null)
-const form = ref({ code: '', name: '', isActive: true })
-
 function openNew() {
   editing.value = null
-  form.value = { code: '', name: '', isActive: true }
-  modalOpen.value = true
+  formOpen.value = true
+}
+function openEdit(c: ContabilidadCostCenterDTO) {
+  editing.value = c
+  formOpen.value = true
 }
 
-function openEdit(row: ContabilidadCostCenterDTO) {
-  editing.value = row
-  form.value = { code: row.code, name: row.name, isActive: row.isActive }
-  modalOpen.value = true
-}
+const { mutate: deactivate } = useContabilidadDeactivateCostCenter()
+const { mutate: update } = useContabilidadUpdateCostCenter()
+const { mutate: createDefaults, isPending: creatingDefaults } = useContabilidadCreateDefaultCostCenters()
 
-function submitForm() {
-  if (!form.value.code.trim() || !form.value.name.trim()) {
-    void markapAlert.toast.warning('Código y nombre son obligatorios')
-    return
-  }
-  if (editing.value) {
-    updateCenter(
-      {
-        id: editing.value.id,
-        body: {
-          code: form.value.code.trim(),
-          name: form.value.name.trim(),
-          isActive: form.value.isActive,
-        },
-      },
-      {
-        onSuccess: () => {
-          modalOpen.value = false
-          void refetch()
-        },
-      },
-    )
-  } else {
-    createCenter(
-      { code: form.value.code.trim(), name: form.value.name.trim() },
-      {
-        onSuccess: () => {
-          modalOpen.value = false
-          void refetch()
-        },
-      },
-    )
-  }
-}
-
-async function confirmDeactivate(row: ContabilidadCostCenterDTO) {
+async function confirmDeactivate(c: ContabilidadCostCenterDTO) {
   const ok = await markapAlert.confirmDanger({
     title: 'Desactivar centro de costo',
-    text: `${row.code} — ${row.name}`,
+    text: `${c.code} — ${c.name} dejará de aparecer al registrar asientos. Su historial se conserva.`,
     confirmText: 'Desactivar',
   })
-  if (!ok) return
-  deactivateCenter(row.id, { onSuccess: () => void refetch() })
+  if (ok) deactivate(c.id)
 }
+
+function rowActions(c: ContabilidadCostCenterDTO): ActionItem[] {
+  const items: ActionItem[] = [{ label: 'Editar', icon: 'lucide:pencil', onClick: () => openEdit(c) }]
+  if (c.isActive) items.push({ label: 'Desactivar', icon: 'lucide:ban', separator: true, onClick: () => void confirmDeactivate(c) })
+  else items.push({ label: 'Reactivar', icon: 'lucide:rotate-ccw', onClick: () => update({ id: c.id, body: { isActive: true } }) })
+  return filterActions(items)
+}
+
+const { exportToExcel, isExporting } = useExcelExport()
+function handleExport() {
+  void exportToExcel({
+    fileName: `centros_costo_${toCalendarDateString()}`,
+    sheetName: 'Centros de costo',
+    columns: [
+      { header: 'Código', key: 'code', width: 14 },
+      { header: 'Nombre', key: 'name', width: 36 },
+      { header: 'Depende de', key: 'parent', width: 36 },
+      { header: 'Estado', key: 'status', width: 12 },
+    ],
+    rows: filtered.value.map((c) => ({
+      code: c.code,
+      name: c.name,
+      parent: c.parentLabel,
+      status: c.isActive ? 'Activo' : 'Inactivo',
+    })),
+  })
+}
+
+const asRow = (r: unknown) => r as Row
 </script>
 
 <template>
-  <div class="w-full space-y-6">
-    <PageHeader
-      title="Centros de costo"
-      subtitle="Segmentación analítica para asientos y reportes por área."
-    >
+  <div class="space-y-6">
+    <PageHeader title="Centros de costo" :help-items="CENTROS_COSTO_HELP.page">
       <template #actions>
-        <BaseButton v-if="canWrite" variant="primary" @click="openNew">
-        <AppIcon icon="lucide:plus" :size="16" class="mr-1" />
-        Nuevo centro
-      </BaseButton>
+        <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <BaseButton variant="outline" :loading="isExporting" @click="handleExport">
+            <ExcelIcon class="h-5 w-5" />
+            Exportar
+          </BaseButton>
+          <BaseButton v-if="canWrite" variant="primary" icon="lucide:plus" @click="openNew">Nuevo centro</BaseButton>
+        </div>
       </template>
     </PageHeader>
 
-    <SearchInput v-model="searchInput" placeholder="Buscar por código o nombre…" class="max-w-md" />
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <StatsCard compact title="Centros" :value="String(stats.total)" :help="CENTROS_COSTO_KPI_HELP.total" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:network" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Activos" :value="String(stats.active)" :help="CENTROS_COSTO_KPI_HELP.active" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:circle-check" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Principales" :value="String(stats.roots)" :help="CENTROS_COSTO_KPI_HELP.roots" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:folder-tree" :size="20" /></template>
+      </StatsCard>
+      <StatsCard compact title="Inactivos" :value="String(stats.inactive)" :help="CENTROS_COSTO_KPI_HELP.inactive" :loading="isLoading">
+        <template #icon><AppIcon icon="lucide:archive" :size="20" /></template>
+      </StatsCard>
+    </div>
 
-    <LoadingState v-if="isLoading" />
-
-    <BaseCard v-else-if="isError" padding="lg" class="block text-center">
-      <BaseButton variant="secondary" @click="refetch()">Reintentar</BaseButton>
+    <BaseCard v-if="isError" padding="lg" class="block space-y-3 text-center">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">No se pudieron cargar los centros de costo</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400">{{ getApiErrorMessage(error) }}</p>
+      <BaseButton variant="outline" size="sm" @click="() => refetch()">Reintentar</BaseButton>
     </BaseCard>
 
     <BaseCard v-else padding="none" class="block overflow-hidden">
-      <Table class="w-full text-sm">
-        <TableHeader>
-          <TableRow class="border-b border-gray-200 dark:border-gray-800">
-            <TableCell is-header class="text-left py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Código</TableCell>
-            <TableCell is-header class="text-left py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Nombre</TableCell>
-            <TableCell is-header class="text-left py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Estado</TableCell>
-            <TableCell is-header class="py-3 px-4" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow
-            v-for="row in rows"
-            :key="row.id"
-            class="border-b last:border-b-0 border-gray-200 dark:border-gray-800" :style="{ opacity: row.isActive ? 1 : 0.55 }"
-          >
-            <TableCell class="py-2.5 px-4 font-mono text-xs text-brand-500 dark:text-brand-400">{{ row.code }}</TableCell>
-            <TableCell class="py-2.5 px-4 text-gray-800 dark:text-white/90">{{ row.name }}</TableCell>
-            <TableCell :class="(row.isActive) ? 'text-success-600 dark:text-success-500' : 'text-gray-400 dark:text-gray-500'" class="py-2.5 px-4 text-xs">
-              {{ row.isActive ? 'Activo' : 'Inactivo' }}
-            </TableCell>
-            <TableCell class="py-2.5 px-4 text-right">
-              <div class="flex justify-end gap-1">
-                <BaseButton v-if="canWrite" variant="ghost" size="sm" @click="openEdit(row)">
-                  <AppIcon icon="lucide:pencil" :size="16" />
-                </BaseButton>
-                <BaseButton
-                  v-if="row.isActive"
-                  variant="ghost"
-                  size="sm"
-                  :loading="deactivating"
-                  @click="confirmDeactivate(row)"
-                >
-                  <AppIcon icon="lucide:ban" :size="16" />
-                </BaseButton>
-              </div>
-            </TableCell>
-          </TableRow>
-          <TableRow v-if="!rows?.length">
-            <TableCell colspan="4" class="py-8 text-center text-sm text-gray-400 dark:text-gray-500">
-              Sin centros de costo
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+      <DataTable :columns="columns" :data="pagedRows" :loading="isLoading" row-key="id" empty-text="No hay centros de costo con estos filtros.">
+        <template #toolbar>
+          <div class="min-w-0 flex-1">
+            <SearchInput v-model="searchInput" placeholder="Buscar por código o nombre…" />
+          </div>
+          <div class="w-full shrink-0 sm:w-[175px]">
+            <FormSelect v-model="filterStatus" :options="statusOptions" placeholder="Activos" />
+          </div>
+        </template>
+        <template #row="{ row }">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-2" :style="{ paddingLeft: searching ? undefined : `${asRow(row).depth * 1.25}rem` }">
+              <AppIcon v-if="asRow(row).depth > 0 && !searching" icon="lucide:corner-down-right" :size="14" class="shrink-0 text-gray-400" />
+              <span class="font-mono text-xs text-brand-500 dark:text-brand-400">{{ asRow(row).code }}</span>
+              <span class="text-sm text-gray-800 dark:text-white/90">{{ asRow(row).name }}</span>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">{{ asRow(row).parentLabel }}</td>
+          <td class="px-4 py-3">
+            <Badge :variant="asRow(row).isActive ? 'success' : 'neutral'">{{ asRow(row).isActive ? 'Activo' : 'Inactivo' }}</Badge>
+          </td>
+          <td class="px-4 py-3 text-right">
+            <ActionsDropdown :items="rowActions(asRow(row))" />
+          </td>
+        </template>
+        <template #empty>
+          <div v-if="!centers.length && canWrite" class="flex flex-col items-center gap-2">
+            <div class="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400">
+              Aún no hay centros de costo.
+              <HelpTooltip title="Centros por defecto" :text="CENTROS_COSTO_HELP.defaults" />
+            </div>
+            <BaseButton variant="primary" size="sm" icon="lucide:wand-sparkles" :loading="creatingDefaults" @click="() => createDefaults()">
+              Crear centros por defecto
+            </BaseButton>
+          </div>
+        </template>
+      </DataTable>
+      <div class="border-t border-gray-200 dark:border-gray-800">
+        <BasePagination
+          :current-page="page"
+          :total-pages="totalPages"
+          :total-items="filtered.length"
+          :page-size="pageSize"
+          show-page-size
+          @update:current-page="page = $event"
+          @update:page-size="(s) => { pageSize = s; page = 1 }"
+        />
+      </div>
     </BaseCard>
 
-    <BaseModal v-model="modalOpen" :title="editing ? 'Editar centro de costo' : 'Nuevo centro de costo'" size="md">
-      <form class="space-y-4" @submit.prevent="submitForm">
-        <FormInput v-model="form.code" label="Código" hint="2-12 caracteres, mayúsculas" />
-        <FormInput v-model="form.name" label="Nombre" required />
-        <FormCheckbox v-if="editing" v-model="form.isActive" label="Activo" />
-        <div class="flex justify-end gap-2 pt-2">
-          <BaseButton type="button" variant="secondary" @click="modalOpen = false">Cancelar</BaseButton>
-          <BaseButton v-if="canWrite" type="submit" variant="primary" :loading="creating || updating">
-            {{ editing ? 'Guardar' : 'Crear' }}
-          </BaseButton>
-        </div>
-      </form>
-    </BaseModal>
+    <ContabilidadCentroCostoFormModal v-model:open="formOpen" :center="editing" :centers="centers" />
   </div>
 </template>

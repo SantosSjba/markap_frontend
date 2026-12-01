@@ -1,148 +1,116 @@
 <script setup lang="ts">
-import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
-import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import { computed } from 'vue'
 import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
+import BaseAlert from '@shared/presentation/components/ui/BaseAlert.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
+import FormSectionCard from '@shared/presentation/components/forms/FormSectionCard.vue'
+import LoadingState from '@shared/presentation/components/ui/LoadingState.vue'
 import PageHeader from '@shared/presentation/components/ui/PageHeader.vue'
-import { useExcelExport } from '@shared/presentation/composables/useExcelExport'
-import { useContabilidadActivePeriod } from '../../../../presentation/composables/useContabilidadActivePeriod'
+import StatsCard from '@shared/presentation/components/ui/StatsCard.vue'
+import { getApiErrorMessage } from '@shared/utils/apiErrorMessage'
+import FinancialReportToolbar from '../components/FinancialReportToolbar.vue'
+import { useFinancialReportFilters } from '../composables/useFinancialReportFilters'
 import { useContabilidadFinancialAnalysis } from '../composables/useContabilidadReports'
-const { activePeriod } = useContabilidadActivePeriod()
-const periodId = computed(() => activePeriod.value?.id)
+import { useContabilidadFinancialExport } from '../composables/useContabilidadFinancialExport'
+import type { FinancialExportFormat } from '../../domain/financial-export.types'
+import type { FinancialRatioDTO } from '../../domain/reports.types'
+import { RATIO_GROUPS } from '../../domain/report-labels'
+import { formatRatioValue, selectionSubtitle } from '../../domain/report-format'
 
-const { data, isLoading, isError, refetch } = useContabilidadFinancialAnalysis(periodId)
-const showPrior = computed(() => Boolean(data.value?.priorPeriodId))
-const { isExporting, exportToExcel } = useExcelExport()
+const filters = useFinancialReportFilters()
+const { query } = filters
+const { data, isLoading, isFetching, isError, error, refetch } = useContabilidadFinancialAnalysis(query)
+const { exportReport, exportingFormat } = useContabilidadFinancialExport()
 
-const hasAnyValue = computed(() =>
-  (data.value?.ratios ?? []).some((r) => r.value != null && r.value !== ''),
+const subtitle = computed(() =>
+  selectionSubtitle(data.value?.selection, {
+    entityName: filters.showEntitySelector.value ? data.value?.selection.legalName : undefined,
+  }),
 )
 
-function formatValue(unit: string, value: string | null) {
-  if (value == null || value === '') return '—'
-  if (unit === 'percent') return `${value}%`
-  if (unit === 'ratio') return value
-  return value
+const RATIO_ICONS: Record<string, string> = {
+  liquidez: 'lucide:droplets',
+  gestion: 'lucide:refresh-cw',
+  solvencia: 'lucide:shield',
+  rentabilidad: 'lucide:percent',
+  otros: 'lucide:activity',
 }
 
-function formatExportValue(unit: string, value: string | null) {
-  if (value == null || value === '') return ''
-  return formatValue(unit, value)
-}
-
-async function exportAnalysisExcel() {
-  if (!data.value) return
-  const periodLabel = `${data.value.year}-${String(data.value.month).padStart(2, '0')}`
-  await exportToExcel({
-    fileName: `analisis-financiero-${periodLabel}.xlsx`,
-    sheetName: 'Análisis',
-    columns: [
-      { header: 'Indicador', key: 'label', width: 32 },
-      { header: 'Valor', key: 'value', width: 16 },
-      { header: 'Periodo anterior', key: 'priorValue', width: 18 },
-      { header: 'Unidad', key: 'unit', width: 12 },
-      { header: 'Descripción', key: 'description', width: 48 },
-    ],
-    rows: data.value.ratios.map((r) => ({
-      label: r.label,
-      value: formatExportValue(r.unit, r.value),
-      priorValue: formatExportValue(r.unit, r.priorValue),
-      unit: r.unit,
-      description: r.description,
-    })),
+const groups = computed(() => {
+  const ratios = data.value?.ratios ?? []
+  const used = new Set<string>()
+  const out = RATIO_GROUPS.map((g) => {
+    const items = g.keys
+      .map((k) => ratios.find((r) => r.key === k))
+      .filter((r): r is FinancialRatioDTO => Boolean(r))
+    items.forEach((r) => used.add(r.key))
+    return { id: g.id, label: g.label, help: g.help, items }
   })
+  const rest = ratios.filter((r) => !used.has(r.key))
+  if (rest.length) out.push({ id: 'otros', label: 'Otros indicadores', help: 'Indicadores adicionales.', items: rest })
+  return out.filter((g) => g.items.length)
+})
+
+const hasAnyValue = computed(() => (data.value?.ratios ?? []).some((r) => r.value != null && r.value !== ''))
+
+function ratioHelp(r: FinancialRatioDTO) {
+  return [r.description, r.formula ? `Fórmula: ${r.formula}.` : ''].filter(Boolean).join(' ')
+}
+function priorText(r: FinancialRatioDTO) {
+  if (!data.value?.selection.prior || r.priorValue == null) return undefined
+  return `antes ${formatRatioValue(r.unit, r.priorValue)}`
 }
 
-function printReport() {
-  window.print()
+function onExport(fmt: FinancialExportFormat) {
+  if (!query.value) return
+  void exportReport({ kind: 'financial-analysis', format: fmt, query: query.value })
 }
 </script>
 
 <template>
-  <div class="financial-report-print w-full space-y-6">
+  <div class="w-full space-y-5">
     <PageHeader
       icon="lucide:line-chart"
       title="Análisis financiero"
-      :subtitle="data ? `Periodo ${data.year}-${String(data.month).padStart(2, '0')} · comparativo con periodo anterior` : 'Ratios clave con comparativo del periodo anterior'"
-    >
-      <template #actions>
-        <div class="flex flex-wrap gap-2 print:hidden">
-          <BaseButton
-            variant="secondary"
-            :disabled="!data"
-            :loading="isExporting"
-            @click="exportAnalysisExcel"
-          >
-            <AppIcon icon="lucide:file-spreadsheet" :size="16" class="mr-1" />
-            Excel
-          </BaseButton>
-          <BaseButton variant="secondary" :disabled="!data" @click="printReport">
-            <AppIcon icon="lucide:printer" :size="16" class="mr-1" />
-            Imprimir / PDF
-          </BaseButton>
-        </div>
-      </template>
-    </PageHeader>
+      :subtitle="subtitle || 'Ratios de liquidez, gestión, solvencia y rentabilidad'"
+      help="Cada indicador se calcula con los saldos del balance a la fecha de corte y el resultado del periodo elegido. Pase el puntero por el «?» de cada tarjeta para ver la fórmula."
+    />
 
-    <p v-if="!activePeriod" class="text-sm text-warning-600 dark:text-orange-400">
-      Configure el periodo activo en Configuración ? Contexto contable.
-    </p>
+    <FinancialReportToolbar :filters="filters" :exporting="exportingFormat" :can-export="Boolean(data)" @export="onExport" />
+
+    <BaseAlert v-if="filters.missingPeriod.value" type="warning">
+      El periodo elegido no existe en el calendario contable de la empresa. Créelo en Periodos o elija otro mes.
+    </BaseAlert>
 
     <LoadingState v-if="isLoading" />
 
-    <div v-else-if="isError" class="text-center py-8 print:hidden">
-      <BaseButton @click="refetch()" variant="link">Reintentar</BaseButton>
-    </div>
+    <BaseAlert v-else-if="isError" type="error" title="No se pudo cargar el análisis">
+      {{ getApiErrorMessage(error) }}
+      <BaseButton variant="link" size="sm" @click="refetch()">Reintentar</BaseButton>
+    </BaseAlert>
 
     <template v-else-if="data">
-      <p
-        v-if="!hasAnyValue"
-        class="text-sm rounded-lg border px-4 py-3 border-gray-200 dark:border-gray-800 text-gray-500 dark:text-gray-400"
-      >
-        Sin movimientos publicados en el periodo: los ratios se calcularán cuando haya asientos y saldos en el libro mayor.
-      </p>
+      <BaseAlert v-if="!hasAnyValue" type="info">
+        Sin saldos ni movimientos registrados en el periodo: los indicadores aparecerán cuando haya asientos.
+      </BaseAlert>
 
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <BaseCard v-for="ratio in data.ratios" :key="ratio.key" padding="sm" class="flex flex-col gap-2 min-h-[7.5rem]">
-          <div class="min-w-0">
-            <p class="font-semibold text-sm leading-snug">{{ ratio.label }}</p>
-            <p class="text-xs mt-1 line-clamp-2 text-gray-500 dark:text-gray-400">
-              {{ ratio.description }}
-            </p>
-          </div>
-          <div class="mt-auto pt-1">
-            <p class="font-mono font-bold text-2xl tabular-nums">
-              {{ formatValue(ratio.unit, ratio.value) }}
-            </p>
-            <p
-              v-if="showPrior && ratio.priorValue != null"
-              class="text-xs mt-1 font-mono tabular-nums text-gray-400 dark:text-gray-500"
+      <div class="space-y-5" :class="{ 'opacity-60': isFetching }">
+        <FormSectionCard v-for="group in groups" :key="group.id" :title="group.label" :help="group.help">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <StatsCard
+              v-for="ratio in group.items"
+              :key="ratio.key"
+              compact
+              :title="ratio.label"
+              :help="ratioHelp(ratio)"
+              :value="formatRatioValue(ratio.unit, ratio.value)"
+              :subtitle="priorText(ratio)"
             >
-              Periodo ant.: {{ formatValue(ratio.unit, ratio.priorValue) }}
-            </p>
+              <template #icon><AppIcon :icon="RATIO_ICONS[group.id] ?? 'lucide:activity'" :size="20" /></template>
+            </StatsCard>
           </div>
-        </BaseCard>
+        </FormSectionCard>
       </div>
     </template>
   </div>
 </template>
-
-<style scoped>
-@media print {
-  .financial-report-print {
-    max-width: none;
-    padding: 0;
-  }
-
-  .financial-report-print .grid {
-    display: block;
-  }
-
-  .financial-report-print .grid > div {
-    break-inside: avoid;
-    margin-bottom: 0.75rem;
-    border: 1px solid #ccc;
-  }
-}
-</style>

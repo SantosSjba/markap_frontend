@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import BaseCard from '@shared/presentation/components/ui/BaseCard.vue'
+import FormSectionCard from '@shared/presentation/components/forms/FormSectionCard.vue'
+import { RouterLink } from 'vue-router'
 import Badge from '@shared/presentation/components/ui/Badge.vue'
 import { computed } from 'vue'
-import AppIcon from '@shared/presentation/components/ui/AppIcon.vue'
 import BaseButton from '@shared/presentation/components/ui/BaseButton.vue'
 import FormSelect from '@shared/presentation/components/forms/FormSelect.vue'
 import { CONTABILIDAD_PERIOD_STATUS_LABELS } from '../../features/periodos/domain/period.types'
@@ -12,7 +12,6 @@ const {
   initError,
   ready,
   entityOptions,
-  activeEntity,
   activeLegalEntityId,
   setActiveLegalEntity,
   entities,
@@ -74,78 +73,59 @@ const busy = computed(() => initializing.value || loading.value)
 </script>
 
 <template>
-  <section class="space-y-4 w-full">
-    <p class="text-sm text-gray-500 dark:text-gray-400">
-      Empresa (RUC) y periodo contable activo para todas las operaciones del módulo: asientos,
-      compras, ventas, tributos, libros y reportes.
-    </p>
-
+  <section class="w-full space-y-4">
     <div
       v-if="initError"
-      class="flex flex-col gap-2 rounded-lg border px-4 py-3 sm:flex-row sm:items-center sm:justify-between border-error-500 bg-error-50 dark:bg-error-500/15"
+      class="flex flex-col gap-2 rounded-lg border border-error-500 bg-error-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:bg-error-500/15"
     >
-      <p class="text-sm text-error-500 dark:text-error-400">
-        No se pudo inicializar: {{ initError }}
-      </p>
+      <p class="text-sm text-error-500 dark:text-error-400">No se pudo cargar el contexto: {{ initError }}</p>
       <BaseButton variant="secondary" size="sm" @click="retryInit">Reintentar</BaseButton>
     </div>
 
-    <BaseCard padding="sm" class="block space-y-5 w-full">
-      <div class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-        <AppIcon icon="lucide:settings-2" :size="18" color="var(--color-primary)" />
-        <span class="font-medium">Contexto contable</span>
-        <AppIcon
-          v-if="busy"
-          icon="line-md:loading-loop"
-          :size="16"
-          color="var(--color-primary)"
-        />
-      </div>
-
+    <FormSectionCard
+      title="Contexto contable"
+      subtitle="Empresa y mes con los que trabaja todo el módulo"
+      help="Asientos, compras, ventas, tributos, libros y reportes usan esta empresa (RUC) y este periodo. El cambio se guarda en este navegador."
+    >
       <div class="grid gap-5 lg:grid-cols-3">
-        <div class="space-y-1.5 lg:col-span-1">
-          <span class="text-xs font-medium text-gray-400 dark:text-gray-500">
-            Empresa / RUC
-          </span>
+        <div class="space-y-1.5">
           <FormSelect
             v-model="selectedEntityId"
+            label="Empresa (RUC)"
+            help="Cada empresa tiene sus propios periodos, asientos y libros. Solo se ven los datos de la empresa elegida."
             :options="entityOptions"
             :loading="busy"
             :disabled="busy || !entityOptions.length"
             placeholder="Seleccionar empresa…"
           />
-          <span
-            v-if="activeEntity"
-            class="text-xs font-mono block text-gray-400 dark:text-gray-500"
-          >
-            Código interno: {{ activeEntity.code }}
-          </span>
         </div>
-
+        <FormSelect
+          v-model="selectedYear"
+          label="Año"
+          help="Ejercicio contable. Si el año no tiene periodos, créelos en Periodos contables."
+          :options="yearOptions"
+          :disabled="busy || !ready"
+          :loading="busy"
+        />
         <div class="space-y-1.5">
-          <span class="text-xs font-medium text-gray-400 dark:text-gray-500">Año</span>
-          <FormSelect
-            v-model="selectedYear"
-            :options="yearOptions"
-            :disabled="busy || !ready"
-            :loading="busy"
-          />
-        </div>
-
-        <div class="space-y-1.5">
-          <span class="text-xs font-medium text-gray-400 dark:text-gray-500">
-            Periodo (mes)
-          </span>
           <FormSelect
             v-model="selectedPeriodId"
+            label="Periodo (mes)"
+            help="Mes en el que se registran y consultan las operaciones. Un periodo cerrado no acepta asientos."
             :options="periodOptions"
             :placeholder="monthPlaceholder"
             :disabled="busy || !periods.length"
             :loading="busy"
           />
-          <Badge v-if="activePeriod" :variant="activePeriod.status === 'OPEN' ? 'primary' : 'neutral'">{{ CONTABILIDAD_PERIOD_STATUS_LABELS[activePeriod.status] }}</Badge>
+          <Badge v-if="activePeriod" :variant="activePeriod.status === 'OPEN' ? 'success' : 'neutral'">
+            {{ CONTABILIDAD_PERIOD_STATUS_LABELS[activePeriod.status] }}
+          </Badge>
         </div>
       </div>
-    </BaseCard>
+      <p v-if="ready && !periods.length" class="mt-4 text-sm text-gray-500 dark:text-gray-400">
+        El año {{ listYear }} no tiene periodos.
+        <RouterLink to="/contabilidad/periodos" class="font-medium text-brand-500 hover:underline">Crear periodos</RouterLink>
+      </p>
+    </FormSectionCard>
   </section>
 </template>

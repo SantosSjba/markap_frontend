@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import HelpTooltip from '../ui/HelpTooltip.vue'
 import { computed, ref, useId } from 'vue'
+import { filterComboboxOptions } from './combobox-filter'
 import { ComboboxAnchor, ComboboxInput, ComboboxTrigger, type AcceptableValue } from 'reka-ui'
 import { Combobox, ComboboxContent, ComboboxItem } from '../../ui/combobox'
 import { ChevronDownIcon, LoaderCircleIcon } from '../../icons/layout'
@@ -54,27 +55,31 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const inputId = props.id ?? `combobox-${useId()}`
 const messageId = `${inputId}-message`
 const search = ref('')
-
-const normalize = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLocaleLowerCase('es-PE')
-
-const filtered = computed(() => {
-  // Con una opción elegida el input muestra su etiqueta: eso no es una búsqueda
-  const term = search.value.trim() === labelFor(props.modelValue ?? '') ? '' : search.value.trim()
-  const q = normalize(term)
-  const list = q
-    ? props.options.filter((o) => normalize(`${o.label} ${o.description ?? ''}`).includes(q))
-    : props.options
-  return list.slice(0, props.maxVisible)
-})
+const open = ref(false)
+/**
+ * Lista congelada al elegir: la búsqueda se limpia al seleccionar y, si durante la animación
+ * de cierre se pintara la lista completa, otra opción quedaría bajo el puntero y un clic
+ * rápido (p. ej. al pasar al siguiente campo) la elegiría. Se descongela al volver a abrir.
+ */
+const frozen = ref<Option[] | null>(null)
 
 const labelFor = (value: AcceptableValue) =>
   props.options.find((o) => o.value === value)?.label ?? ''
 
+const live = computed(() =>
+  filterComboboxOptions(props.options, search.value, labelFor(props.modelValue ?? ''), props.maxVisible),
+)
+const filtered = computed(() => frozen.value ?? live.value)
+
+function onOpenChange(value: boolean) {
+  open.value = value
+  if (value) frozen.value = null
+}
+
 function onSelect(value: AcceptableValue) {
+  // Solo se acepta una opción que el usuario tenía a la vista
+  if (typeof value === 'string' && value && !filtered.value.some((o) => o.value === value)) return
+  frozen.value = live.value
   emit('update:modelValue', typeof value === 'string' ? value : '')
   search.value = ''
 }
@@ -91,10 +96,12 @@ function onSelect(value: AcceptableValue) {
     </div>
     <Combobox
       :model-value="modelValue ?? undefined"
+      :open="open"
       ignore-filter
       reset-search-term-on-blur
       :disabled="disabled || loading"
       @update:model-value="onSelect"
+      @update:open="onOpenChange"
     >
       <ComboboxAnchor
         class="flex h-11 w-full items-center rounded-[10px] border border-gray-300 bg-white shadow-theme-xs transition-colors focus-within:border-brand-300 focus-within:ring-3 focus-within:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:focus-within:border-brand-500/40"
@@ -120,7 +127,8 @@ function onSelect(value: AcceptableValue) {
           <ChevronDownIcon class="size-4" />
         </ComboboxTrigger>
       </ComboboxAnchor>
-      <ComboboxContent>
+      <!-- Cerrándose no recibe clics: el clic va al campo de debajo, no a otra opción -->
+      <ComboboxContent class="data-closed:pointer-events-none">
         <p v-if="!filtered.length" class="py-3 text-center text-sm text-gray-500 dark:text-gray-400">
           {{ emptyText }}
         </p>

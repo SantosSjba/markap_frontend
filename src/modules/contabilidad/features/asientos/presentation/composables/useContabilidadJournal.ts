@@ -9,6 +9,7 @@ import type {
   CreateContabilidadJournalBody,
   ListContabilidadJournalParams,
   UpdateContabilidadJournalBody,
+  ReverseContabilidadJournalBody,
 } from '../../domain/journal.types'
 export const contabilidadJournalKeys = {
   root: ['contabilidad-journal-entries'] as const,
@@ -21,11 +22,15 @@ export function invalidateContabilidadJournalCache(qc: QueryClient) {
   return invalidateModuleQueries(qc, 'contabilidad')
 }
 
-export function useContabilidadJournalList(params: Ref<ListContabilidadJournalParams>) {
+export function useContabilidadJournalList(
+  params: Ref<ListContabilidadJournalParams>,
+  enabled: Ref<boolean> = computed(() => true),
+) {
   const journalRepository = useService(journalRepositoryKey)
   return useQuery({
     queryKey: computed(() => contabilidadJournalKeys.list(params.value)),
     queryFn: () => journalRepository.list(params.value),
+    enabled,
     staleTime: 10_000,
   })
 }
@@ -62,7 +67,6 @@ export function useContabilidadUpdateJournal() {
     onSuccess: async () => {
       await invalidateContabilidadJournalCache(qc)
       void markapAlert.toast.success('Asiento actualizado')
-      await invalidateModuleQueries(qc, 'contabilidad')
     },
     onError: (e) => void markapAlert.toast.error('No se pudo actualizar', getApiErrorMessage(e)),
   })
@@ -89,7 +93,6 @@ export function useContabilidadPostJournal() {
     onSuccess: async () => {
       await invalidateContabilidadJournalCache(qc)
       void markapAlert.toast.success('Asiento publicado')
-      await invalidateModuleQueries(qc, 'contabilidad')
     },
     onError: (e) => void markapAlert.toast.error('No se pudo publicar', getApiErrorMessage(e)),
   })
@@ -99,11 +102,12 @@ export function useContabilidadReverseJournal() {
   const journalRepository = useService(journalRepositoryKey)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => journalRepository.reverse(id),
+    mutationFn: (args: { id: string; body?: ReverseContabilidadJournalBody }) =>
+      journalRepository.reverse(args.id, args.body),
     onSuccess: async () => {
       await invalidateContabilidadJournalCache(qc)
-      void markapAlert.toast.success('Asiento reversado')
+      void markapAlert.toast.success('Asiento revertido')
     },
-    onError: (e) => void markapAlert.toast.error('No se pudo reversar', getApiErrorMessage(e)),
+    onError: (e) => void markapAlert.toast.error('No se pudo revertir', getApiErrorMessage(e)),
   })
 }

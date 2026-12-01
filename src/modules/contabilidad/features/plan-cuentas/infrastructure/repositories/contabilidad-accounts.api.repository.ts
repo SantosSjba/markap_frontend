@@ -3,7 +3,7 @@ import { CONTABILIDAD_ACCOUNTS_APP_SLUG } from '../../domain/account.types'
 import type {
   ContabilidadAccountDTO,
   ContabilidadAccountsTreeResponse,
-  ContabilidadPcgeClassMeta,
+  ContabilidadPcgeClassesResponse,
   ImportPcgeResult,
 } from '../../domain/account.types'
 import type { ContabilidadAccountsRepository } from '../../domain/repositories/contabilidad-accounts.repository'
@@ -27,9 +27,7 @@ export const contabilidadAccountsApiRepository: ContabilidadAccountsRepository =
 
   getPcgeClasses: () =>
     apiClient
-      .get<{
-        classes: ContabilidadPcgeClassMeta[]
-      }>(`/contabilidad-accounts/pcge-classes?${qs({ ...scope })}`)
+      .get<ContabilidadPcgeClassesResponse>(`/contabilidad-accounts/pcge-classes?${qs({ ...scope })}`)
       .then((r) => r.data),
 
   importPcge: (classes) =>

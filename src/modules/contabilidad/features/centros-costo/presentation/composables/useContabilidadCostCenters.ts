@@ -66,3 +66,16 @@ export function useContabilidadDeactivateCostCenter() {
     onError: (e) => void markapAlert.toast.error('No se pudo desactivar', getApiErrorMessage(e)),
   })
 }
+
+export function useContabilidadCreateDefaultCostCenters() {
+  const costCentersRepository = useService(costCentersRepositoryKey)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => costCentersRepository.createDefaults(),
+    onSuccess: async () => {
+      await invalidateContabilidadCostCentersCache(qc)
+      void markapAlert.toast.success('Centros de costo por defecto creados')
+    },
+    onError: (e) => void markapAlert.toast.error('No se pudieron crear', getApiErrorMessage(e)),
+  })
+}

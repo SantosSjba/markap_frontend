@@ -1,14 +1,14 @@
 import type {
   ContabilidadAccountDTO,
   ContabilidadAccountsTreeResponse,
-  ContabilidadPcgeClassMeta,
+  ContabilidadPcgeClassesResponse,
   CreateContabilidadAccountBody,
   ImportPcgeResult,
   UpdateContabilidadAccountBody,
 } from '../account.types'
 export interface ContabilidadAccountsRepository {
   listTree(search?: string): Promise<ContabilidadAccountsTreeResponse>
-  getPcgeClasses(): Promise<{ classes: ContabilidadPcgeClassMeta[] }>
+  getPcgeClasses(): Promise<ContabilidadPcgeClassesResponse>
   importPcge(classes: string): Promise<ImportPcgeResult>
   getById(id: string): Promise<ContabilidadAccountDTO>
   create(body: CreateContabilidadAccountBody): Promise<ContabilidadAccountDTO>

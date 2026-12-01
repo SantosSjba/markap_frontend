@@ -9,7 +9,14 @@ export interface ContabilidadPeriodDTO {
   year: number
   month: number
   status: ContabilidadPeriodStatus
+  /** Nombre del periodo, p. ej. «Octubre 2026» (ya incluye el año). */
   label: string
+  statusLabel?: string
+  closedAt?: string | null
+  closedBy?: string | null
+  reopenedAt?: string | null
+  reopenedBy?: string | null
+  reopenReason?: string | null
 }
 
 export interface ContabilidadPeriodsResponse {
@@ -17,6 +24,7 @@ export interface ContabilidadPeriodsResponse {
   legalEntityId?: string
   periods: ContabilidadPeriodDTO[]
   monthLabels: Record<number, string>
+  statusLabels?: Record<string, string>
 }
 
 export const CONTABILIDAD_PERIOD_STATUS_LABELS: Record<ContabilidadPeriodStatus, string> = {
